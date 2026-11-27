@@ -67,6 +67,11 @@ HEADERS = {
     'D2d': 'E C2 2C2′ 2S4 2σd',
     'D3d': 'E 2C3 3C2′ i 2S6 3σd',
     'D3h': 'E 2C3 3C2′ 2S3 σh 3σv',
+    # improper operations by rotation angle, σh (a full turn) last: S3⁵ = σh C3², S5⁷ = σh C5²
+    'C3h': 'E C3 C3² S3 S3⁵ σh',
+    'C4h': 'E C4 C2 C4³ i S4 S4³ σh',
+    'C5h': 'E C5 C5² C5³ C5⁴ S5 S5⁷ S5³ S5⁹ σh',
+    'C6h': 'E C6 C3 C2 C3² C6⁵ i S6 S3 S3⁵ S6⁵ σh',
     'D4h': 'E 2C4 C2 2C2′ 2C2″ i 2S4 σh 2σv 2σd',
     'D5h': 'E 2C5 2C5² 5C2′ 2S5 2S5³ σh 5σv',
     'D4d': 'E 2C4 C2 4C2′ 2S8 2S8³ 4σd',

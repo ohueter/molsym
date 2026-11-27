@@ -218,16 +218,25 @@ def _horizontal_line(description):
 def _sort_key(operation):
     """
     Position of an operation in the column order: proper before improper operations;
-    within each, E (or i) first, then the operations about z by their power k/n, then
-    those perpendicular to z: along x or y first, then by the angle of their line to x.
+    within each, E (or i) first, then the operations about z by their rotation angle
+    (S3⁵ = σh C3² is a rotation by 2/3 of a turn, σh = S1 by a full turn), then those
+    perpendicular to z: along x or y first, then by the angle of their line to x.
     """
     description = operation.describe()
     if description.kind in 'Ei':
         return (not operation.is_proper, 0, ())
     if description.axis == _Z:
-        return (not operation.is_proper, 1, (Fraction(description.k, description.n),))
+        return (not operation.is_proper, 1, (Fraction(description.k, description.n) % 1 or Fraction(1),))
     angle = _horizontal_line(description)
     return (not operation.is_proper, 2, (angle not in (0, round(pi / 2, 9)), angle))
+
+
+def _representative_key(operation):
+    """
+    Representative of a class: the operation of lowest power, eg. C5² rather than C5³ and
+    S5³ rather than S5⁷ = σh C5²; among C2 axes or planes the first in column order.
+    """
+    return (operation.describe().k, _sort_key(operation))
 
 
 def _class_label(operation):
@@ -287,11 +296,11 @@ def _cubic_class_label(operation):
 def _label_classes(classes):
     """
     Label the classes and put them in column order. The representative of each class is
-    its first operation in column order, eg. C5² rather than C5³, and decides its position.
+    its operation of lowest power, eg. C5² rather than C5³, and decides its position.
     Cubic and icosahedral groups, which have no principal axis, follow their own rule.
     """
     if has_principal_axis(op for c in classes for op in c):
-        representative_key, sort_key, label = _sort_key, _sort_key, _class_label
+        representative_key, sort_key, label = _representative_key, _sort_key, _class_label
     else:
         representative_key, sort_key, label = _cubic_representative_key, _cubic_sort_key, _cubic_class_label
     labelled = []

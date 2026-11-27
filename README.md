@@ -41,8 +41,8 @@ have C2 axes along x, y and z, C3 along (1, 1, 1) and C5 along (0, 1, φ), φ = 
 
 **Columns** (one per class of symmetry operations, as given by `[str(c) for c in pg.classes]`)
 follow one rule: proper before improper operations; within each, E (or i) first, then the
-operations about z by their power k/n (C6 = C6¹, C3 = C6², C2 = C6³; S6, S3, σh = S1), then
-those perpendicular to z, along x first. Examples:
+operations about z by their rotation angle (C6, C3, C2, C3², C6⁵; S6, S3, S3⁵ = σh C3², S6⁵,
+and σh = S1, a full turn, last), then those perpendicular to z, along x first. Examples:
 
 | Group | Classes |
 |-------|---------|
@@ -54,6 +54,8 @@ those perpendicular to z, along x first. Examples:
 | D3h   | E, 2C3, 3C2′, 2S3, σh, 3σv |
 | D5h   | E, 2C5, 2C5², 5C2′, 2S5, 2S5³, σh, 5σv |
 | D4d   | E, 2C4, C2, 4C2′, 2S8, 2S8³, 4σd |
+| C6h   | E, C6, C3, C2, C3², C6⁵, i, S6, S3, S3⁵, S6⁵, σh |
+| C5h   | E, C5, C5², C5³, C5⁴, S5, S5⁷, S5³, S5⁹, σh |
 
 In C2v and D2h, where every class is a single operation, C2 is C2(z), C2′ is C2(x), C2″ is
 C2(y), σh is σ(xy), σv is σ(xz) and σd is σ(yz).
@@ -80,8 +82,9 @@ C2(z) and C3(1, 1, 1) for T, S4(z) and C3 for Td, C4(z) and C3 for O, C2(z), C3 
 C5(0, 1, φ) for I, and i in addition for Th, Oh and Ih.
 `PointGroup.operations` holds all symmetry operations, and `PointGroup.classes` their
 classes of conjugate operations in column order. Each `ConjugacyClass` has a `label` and a
-`representative`, its first operation in column order, preferring axes and planes along x
-and y (e.g. C2(x) for 3C2′, C2(y) for 3C2″, S5³ rather than S5⁷), and contains its operations:
+`representative`, its operation of lowest power (C5² rather than C5³, S5³ rather than S5⁷),
+preferring axes and planes along x and y (C2(x) for 3C2′, C2(y) for 3C2″), and contains its
+operations, the representative first:
 
 ```python
 >>> from molsym import PointGroup
