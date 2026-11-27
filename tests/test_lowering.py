@@ -122,6 +122,7 @@ def test_lowering_to_a_group_that_is_no_subgroup_raises():
 @pytest.mark.parametrize('orientation, message', [
     (((0, 0, 1), (1, 0, 1)), 'perpendicular'), (((0, 0, 1), (1, 0, 1e-6)), 'perpendicular'), (((0, 0, 1),), 'two 3-vectors'),
     (((0, 0, 1), (1, 0)), 'two 3-vectors'), (((0, 0, 1, 0), (1, 0, 0)), 'two 3-vectors'),
+    (((0, 0, 0), (1, 0, 0)), 'zero vectors'), (((0, 0, 1), (0, 0, 0)), 'zero vectors'),
 ])
 def test_invalid_orientation_raises(orientation, message):
     with pytest.raises(ValueError, match=message):

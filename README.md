@@ -11,7 +11,10 @@ shorthands. Linear groups (C∞v, D∞h) are not supported.
 
 A point group is defined in `pointgroup.py` by its generators only (`_GENERATORS`); its
 classes, their order, its irreps, characters and Mulliken symbols are all derived from them.
-D48h (192 operations) takes about a second, smaller groups much less.
+Point groups with up to 1000 symmetry operations are supported (n ≤ 250 for Dnh and Dnd),
+but large ones take long to derive: D24h (96 operations) about half a second, D48h (192
+operations) about three seconds and C128 most of a minute; groups with n ≤ 12 about 0.1
+seconds or less.
 
 Installation and tests
 ----------------------
@@ -44,13 +47,16 @@ those perpendicular to z, along x first. Examples:
 | Group | Classes |
 |-------|---------|
 | C1    | E |
-| C2v   | E, C2, σv(xz), σd(yz) |
+| C2v   | E, C2, σv, σd |
 | D3    | E, 2C3, 3C2′ |
-| D2h   | E, C2(z), C2′(x), C2″(y), i, σh(xy), σv(xz), σd(yz) |
+| D2h   | E, C2, C2′, C2″, i, σh, σv, σd |
 | D6h   | E, 2C6, 2C3, C2, 3C2′, 3C2″, i, 2S6, 2S3, σh, 3σv, 3σd |
 | D3h   | E, 2C3, 3C2′, 2S3, σh, 3σv |
 | D5h   | E, 2C5, 2C5², 5C2′, 2S5, 2S5³, σh, 5σv |
 | D4d   | E, 2C4, C2, 4C2′, 2S8, 2S8³, 4σd |
+
+In C2v and D2h, where every class is a single operation, C2 is C2(z), C2′ is C2(x), C2″ is
+C2(y), σh is σ(xy), σv is σ(xz) and σd is σ(yz).
 
 Cubic and icosahedral groups have no principal axis and follow their own rule: proper
 before improper operations; within each, E (or i) first, then by decreasing n and increasing

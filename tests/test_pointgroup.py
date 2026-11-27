@@ -101,6 +101,24 @@ def test_n_below_minimum_raises(name, minimum):
         PointGroup(name)
 
 
+@pytest.mark.parametrize('name, order', [
+    ('C1001', 1001), ('C501v', 1002), ('C501h', 1002), ('D501', 1002), ('D251h', 1004), ('D251d', 1004), ('S1002', 1002),
+])
+def test_more_than_1000_operations_raises(name, order):
+    message = '{} has {} symmetry operations, point groups with more than 1000 are not supported$'.format(name, order)
+    with pytest.raises(ValueError, match=message):
+        PointGroup(name)
+
+
+def test_1000_operations_are_within_the_limit():
+    from molsym import pointgroup
+    for family, n in [('cn', 1000), ('cnv', 500), ('cnh', 500), ('dn', 500), ('dnh', 250), ('dnd', 250), ('sn', 1000)]:
+        group = PointGroup.__new__(PointGroup)
+        group.pg, group.n = family, n
+        group._check_n()  # does not raise; deriving the group itself would take very long
+    assert len(pointgroup._closure(pointgroup._GENERATORS['dnh'](250))) == 1000
+
+
 @pytest.mark.parametrize('name', ['Cn', 'Cnv', 'Dnh', 'Sn'])
 def test_family_name_without_n_raises(name):
     with pytest.raises(TypeError, match='n must be given for the point group family {}$'.format(name)):

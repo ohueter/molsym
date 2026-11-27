@@ -78,6 +78,9 @@ _LOW_N_EQUIVALENTS = {
     ('cnv', 1): 'Cs', ('cnh', 1): 'Cs', ('sn', 1): 'Cs', ('sn', 2): 'Ci',
     ('dn', 1): 'C2', ('dnh', 1): 'C2v', ('dnd', 1): 'C2h',
 }
+# Number of symmetry operations of a family per n, and the largest supported group order.
+_FAMILY_ORDER = {'cn': 1, 'cnv': 2, 'cnh': 2, 'dn': 2, 'dnh': 4, 'dnd': 4, 'sn': 1}
+_MAX_ORDER = 1000
 
 
 # --- point group definitions -----------------------------------------------------------
@@ -167,7 +170,7 @@ class ConjugacyClass(object):
         return '<{} {}: {}>'.format(type(self).__name__, self, ', '.join(map(str, self.operations)))
 
 
-def _closure(generators, limit=1000):
+def _closure(generators, limit=_MAX_ORDER):
     """All products of the generators, in the order they are first reached."""
     operations = [SymmetryOperation.identity()]
     seen = OperationMap((operation, None) for operation in operations)
@@ -327,8 +330,9 @@ def _orientation_key(orientation):
     vectors = [[float(c) for c in v] for v in orientation]
     if len(vectors) != 2 or any(len(v) != 3 for v in vectors):
         raise ValueError('orientation must be two 3-vectors (z_to, x_to), got {}'.format(orientation))
-    z, x = vectors
-    z, x = ([c / sum(d * d for d in v) ** 0.5 for c in v] for v in (z, x))
+    if any(sum(c * c for c in v) ** 0.5 < 1e-9 for v in vectors):
+        raise ValueError('z_to and x_to must not be zero vectors, got {}'.format(orientation))
+    z, x = ([c / sum(d * d for d in v) ** 0.5 for c in v] for v in vectors)
     if abs(sum(a * b for a, b in zip(z, x))) > 1e-9:
         raise ValueError('x_to must be perpendicular to z_to, got {}'.format(orientation))
     return tuple(round(c, 12) + 0.0 for c in z), tuple(round(c, 12) + 0.0 for c in x)
@@ -444,7 +448,8 @@ class PointGroup(object):
     ------
         ValueError
             If the point group is unknown or not (yet) implemented, or if n is out of range
-            for the point group family (eg. C1v, which is Cs, or S3, which is C3h).
+            for the point group family (eg. C1v, which is Cs, or S3, which is C3h), or if
+            the point group has more than 1000 symmetry operations (eg. D251h).
         TypeError
             If n is missing or not an integer for a family name such as ´Dnh´.
 
@@ -811,6 +816,10 @@ class PointGroup(object):
             raise ValueError('{} is not a point group of its own, use {}'.format(self, equivalent))
         if self.n < minimum:
             raise ValueError('{} is not a valid point group, n must be at least {}'.format(self, minimum))
+        order = _FAMILY_ORDER[self.pg] * self.n
+        if order > _MAX_ORDER:
+            raise ValueError('{} has {} symmetry operations, point groups with more than {} are not supported'.format(
+                self, order, _MAX_ORDER))
 
 
 @total_ordering
