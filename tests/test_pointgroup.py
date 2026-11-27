@@ -116,7 +116,7 @@ def test_1000_operations_are_within_the_limit():
         group = PointGroup.__new__(PointGroup)
         group.pg, group.n = family, n
         group._check_n()  # does not raise; deriving the group itself would take very long
-    assert len(pointgroup._closure(pointgroup._GENERATORS['dnh'](250))) == 1000
+    assert len(pointgroup._closure(pointgroup._GENERATORS['dnh'](250))[0]) == 1000
 
 
 @pytest.mark.parametrize('name', ['Cn', 'Cnv', 'Dnh', 'Sn'])

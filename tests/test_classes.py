@@ -1,11 +1,12 @@
 """Tests for the generation of point groups from their generators and for their classes."""
 from collections import Counter
-from math import pi
+from fractions import Fraction
 
 import pytest
 
 from molsym import ConjugacyClass, PointGroup, SymmetryOperation as Op
 from molsym import pointgroup
+from molsym.exact import Axial
 
 GROUPS = ['C1', 'C2v', 'D3', 'D2h', 'D6h']
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -172,37 +173,57 @@ def test_conjugacy_class_equality():
 
 # --- errors in definitions -----------------------------------------------------------
 
-def test_closure_of_infinite_order_generator_raises():
-    from math import cos, sin
-    rotation = Op(((cos(1), -sin(1), 0), (sin(1), cos(1), 0), (0, 0, 1)))
-    with pytest.raises(ValueError, match='finite group'):
-        pointgroup._closure([rotation])
+def test_closure_beyond_the_limit_raises():
+    with pytest.raises(ValueError, match='more than 1000 operations'):
+        pointgroup._closure([Axial.rotation(1001)])
+    assert len(pointgroup._closure([Axial.rotation(1000)])[0]) == 1000
 
 
 def test_closure_without_generators_is_trivial_group():
-    assert pointgroup._closure([]) == [Op.identity()]
+    assert pointgroup._closure([]) == ([Axial.IDENTITY], [])
+    assert pointgroup._multiplication_table([]) == [[0]]
+
+
+@pytest.mark.parametrize('name', ['D5h', 'D4d', 'S8', 'Oh', 'I'])
+def test_multiplication_table(name):
+    pg = PointGroup(name)
+    elements, images = pointgroup._closure(pointgroup._GENERATORS[pg.pg](pg.n))
+    table = pointgroup._multiplication_table(images)
+    assert len(elements) == len(set(elements)) == pg.order
+    for i, a in enumerate(elements):
+        assert [elements[j] for j in table[i]] == [a * b for b in elements]
+    for members in pointgroup._conjugacy_classes(table):
+        x = elements[members[0]]
+        assert {elements[i] for i in members} == {g * x * g.inverse() for g in elements}
 
 
 def test_label_classes_rejects_duplicate_labels():
-    classes = pointgroup._conjugacy_classes(pointgroup._closure([Op.rotation(Z, 3)]))
+    elements, images = pointgroup._closure([Axial.rotation(3)])
+    classes = pointgroup._conjugacy_classes(pointgroup._multiplication_table(images))
     with pytest.raises(ValueError, match='classes with the same label: E, C3, C3, C3²'):
-        pointgroup._label_classes(classes + classes[1:2])
+        pointgroup._label_classes(classes + classes[1:2], elements)
+
+
+EIGHTH = Fraction(1, 8)
 
 
 @pytest.mark.parametrize('operation, label', [
-    (Op.identity(), 'E'), (Op.inversion(), 'i'),
-    (Op.rotation(Z, 5, 2), 'C5²'), (Op.improper_rotation(Z, 12, 3), 'S4'),
-    (Op.improper_rotation(Z, 10, 3), 'S10³'), (Op.reflection(Z), 'σh'),
-    (Op.rotation(X, 2), 'C2′'), (Op.rotation(Y, 2), 'C2″'), (Op.rotation((1, 1, 0), 2), 'C2″'),
-    (Op.reflection(Y), 'σv'), (Op.reflection(X), 'σd'), (Op.reflection((1, 1, 0)), 'σd'),
+    (Axial.IDENTITY, 'E'), (Axial.INVERSION, 'i'),
+    (Axial.rotation(5, 2), 'C5²'), (Axial.improper_rotation(12, 3), 'S4'),
+    (Axial.improper_rotation(10, 3), 'S10³'), (Axial.SIGMA_H, 'σh'),
+    (Axial.c2(), 'C2′'), (Axial.c2(2 * EIGHTH), 'C2″'), (Axial.c2(EIGHTH), 'C2″'),
+    (Axial.reflection(), 'σv'), (Axial.reflection(2 * EIGHTH), 'σd'), (Axial.reflection(3 * EIGHTH), 'σd'),
 ])
 def test_class_label(operation, label):
-    assert pointgroup._class_label(operation) == label
+    assert pointgroup._class_label(operation.describe()) == label
 
 
-def test_horizontal_line_angles():
-    line = lambda op: pointgroup._horizontal_line(op.describe())
-    assert line(Op.rotation(X, 2)) == line(Op.reflection(Y)) == 0
-    assert line(Op.rotation(Y, 2)) == line(Op.reflection(X)) == round(pi / 2, 9)
-    assert line(Op.rotation((1, -1, 0), 2)) == round(3 * pi / 4, 9)
-    assert line(Op.reflection((1, 1, 0))) == round(3 * pi / 4, 9)
+def test_horizontal_lines():
+    # the line of a C2 is its axis, the line of a plane the one it contains: both are x for C2(x) and σ(xz)
+    assert Axial.c2().describe().axis == Axial.reflection().describe().axis == 0
+    assert Op(Axial.c2().matrix()) == Op.rotation(X, 2) and Op(Axial.reflection().matrix()) == Op.reflection(Y)
+    assert Op(Axial.c2(2 * EIGHTH).matrix()) == Op.rotation(Y, 2)
+    assert Op(Axial.reflection(2 * EIGHTH).matrix()) == Op.reflection(X)
+    assert Op(Axial.c2(3 * EIGHTH).matrix()) == Op.rotation((1, -1, 0), 2)
+    assert Op(Axial.reflection(3 * EIGHTH).matrix()) == Op.reflection((1, 1, 0))
+    assert Axial.c2(3 * EIGHTH).describe().axis == Axial.reflection(3 * EIGHTH).describe().axis == 3 * EIGHTH

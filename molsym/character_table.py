@@ -1,5 +1,5 @@
 """
-Character tables of point groups, derived from their classes of symmetry operations.
+Character tables of finite groups, derived from their multiplication table.
 
 The characters are computed with Dixon's method (J. D. Dixon, Numer. Math. 10, 446 (1967)),
 Burnside's algorithm carried out exactly in modular arithmetic:
@@ -13,17 +13,23 @@ Burnside's algorithm carried out exactly in modular arithmetic:
    (the lcm of the orders of its operations), so that all eigenvalues lie in GF(p).
 3. Normalizing w with the orthogonality relation gives the characters modulo p. From the
    characters of the powers of an operation g of order o, the multiplicities m_k of the
-   eigenvalues exp(2πik/o) of g in the irrep follow, and with them the exact character
-   χ(g) = Σ m_k exp(2πik/o).
+   eigenvalues exp(2πik/o) of g in the irrep follow.
+
+These multiplicities, the spectrum of g, are the exact form of a character:
+χ(g) = Σ m_k exp(2πik/o). An irrep is a tuple of spectra, one per class. `character` turns
+a spectrum into a number, `residue` into the character modulo p, with which multiplicities
+of irreps in products and in representations of subgroups are computed exactly.
 
 The Mulliken symbols follow R. S. Mulliken, J. Chem. Phys. 23, 1997 (1955), and the
 axis convention of molsym: z is the principal axis, C2′ axes and σv planes contain x.
+They are read from the spectra of the operations that decide them.
 """
 
-from cmath import exp, phase, pi
-from math import acos, isqrt, lcm
+from cmath import exp, pi
+from fractions import Fraction
+from math import gcd, isqrt, lcm
 
-from molsym.symmetry_operation import OperationMap, SymmetryOperation
+from molsym.exact import Axial, Polyhedral, axis_rank, unit_vector
 
 __all__ = []
 
@@ -82,7 +88,7 @@ def _nullspace(rows, ncols, p):
 def _eigenspaces(space, matrix, p):
     """Split the invariant subspace `space` (a list of basis vectors) into eigenspaces of matrix."""
     images = [[sum(m * x for m, x in zip(row, v)) % p for row in matrix] for v in space]
-    parts = []
+    parts, found = [], 0
     for eigenvalue in range(p):
         rows = [[(u[i] - eigenvalue * v[i]) % p for u, v in zip(images, space)]
                 for i in range(len(matrix))]
@@ -90,6 +96,9 @@ def _eigenspaces(space, matrix, p):
                 for coefficients in _nullspace(rows, len(space), p)]
         if part:
             parts.append(part)
+            found += len(part)
+            if found == len(space):  # the space is the sum of its eigenspaces: there are no more
+                break
     return parts
 
 
@@ -104,25 +113,71 @@ def _number(z):
     return round(z.real, 12)
 
 
-def characters(classes):
+def character(spectrum):
     """
-    Character table of the group made up of the given classes.
+    The character χ = Σ m_k exp(2πik/o) of a spectrum (m_0, ..., m_(o-1)): an int if it is
+    integral, a float rounded to 12 digits if it is real, else a complex number.
+    """
+    o = len(spectrum)
+    return _number(sum(m * exp(2j * pi * k / o) for k, m in enumerate(spectrum) if m))
+
+
+def modulus(irreps, order):
+    """
+    Exponent e of a group, the prime p and the primitive e-th root of unity modulo p that
+    its characters are computed with, from its irreps (tuples of spectra) and its order.
+    """
+    exponent = lcm(*(len(spectrum) for spectrum in irreps[0]))
+    p = _choose_prime(exponent, order)
+    return exponent, p, _root_of_unity(exponent, p)
+
+
+def residue(spectrum, exponent, p, root):
+    """
+    The character of a spectrum modulo p, with exp(2πi/e) mapped to `root`. The order of
+    the operation, len(spectrum), must divide the exponent e.
+    """
+    zeta = pow(root, exponent // len(spectrum), p)
+    return sum(m * pow(zeta, k, p) for k, m in enumerate(spectrum) if m) % p
+
+
+def characters(table, classes):
+    """
+    Character table of a finite group.
 
     Parameters
     ----------
-        classes : sequence of ConjugacyClass
-            All classes of a finite group of symmetry operations.
+        table : sequence of sequences of int
+            Multiplication table: table[i][j] is the index of the product of the elements
+            i and j.
+        classes : sequence of sequences of int
+            The conjugacy classes of the group, as indices of their elements.
 
     Returns
     -------
         list of tuple
-            The characters of each irrep, one per class, in no particular order. Integral
-            characters are ints, other real ones floats, the others complex numbers.
+            The irreps in no particular order. Each is a tuple with one spectrum per class:
+            the multiplicities (m_0, ..., m_(o-1)) of the eigenvalues exp(2πik/o) of the
+            operations of the class, o being their order.
     """
-    index = OperationMap((op, i) for i, c in enumerate(classes) for op in c)
+    order, k = len(table), len(classes)
     sizes = [len(c) for c in classes]
-    k, order = len(classes), sum(sizes)
-    exponent = lcm(*(c.representative.order for c in classes))
+    class_of = [0] * order
+    for i, c in enumerate(classes):
+        for x in c:
+            class_of[x] = i
+    identity = next(i for i in range(order) if table[i][i] == i)
+
+    def powers(g):
+        """The elements g^0, g^1, ..., g^(o-1)."""
+        chain, x = [identity], g
+        while x != identity:
+            chain.append(x)
+            x = table[g][x]
+        return chain
+
+    chains = [powers(c[0]) for c in classes]
+    exponent = lcm(*(len(chain) for chain in chains))
     p = _choose_prime(exponent, order)
 
     def class_matrix(j):
@@ -131,8 +186,9 @@ def characters(classes):
         for c in classes:
             counts = [0] * k
             for x in c:
+                row = table[x]
                 for y in classes[j]:
-                    counts[index[x * y]] += 1
+                    counts[class_of[row[y]]] += 1
             matrix.append([n // size for n, size in zip(counts, sizes)])
         return matrix
 
@@ -140,16 +196,17 @@ def characters(classes):
     for j in range(k):
         if all(len(space) == 1 for space in spaces):
             break
+        if j == class_of[identity]:
+            continue  # its matrix is the unit matrix
         matrix = class_matrix(j)
         spaces = [part for space in spaces
                   for part in (_eigenspaces(space, matrix, p) if len(space) > 1 else [space])]
 
-    identity = index[SymmetryOperation.identity()]
-    inverse = [index[c.representative.inverse()] for c in classes]
+    inverse = [class_of[chain[-1]] for chain in chains]
     size_inverses = [pow(size, -1, p) for size in sizes]
     modular = []
     for (w,) in spaces:
-        scale = pow(w[identity], -1, p)
+        scale = pow(w[class_of[identity]], -1, p)
         w = [x * scale % p for x in w]
         norm = sum(w[i] * w[inverse[i]] * size_inverses[i] for i in range(k)) % p
         square = order * pow(norm, -1, p) % p
@@ -157,55 +214,40 @@ def characters(classes):
         modular.append([dimension * x * s % p for x, s in zip(w, size_inverses)])
 
     root = _root_of_unity(exponent, p)
-    table = [[] for _ in modular]
-    for c in classes:
-        g = c.representative
-        n = g.order
-        powers, power = [], SymmetryOperation.identity()
-        for _ in range(n):  # the classes of g^0, g^1, ..., g^(n-1)
-            powers.append(index[power])
-            power = g * power
+    spectra = [[None] * k for _ in modular]
+    for i in sorted(range(k), key=lambda i: -len(chains[i])):  # operations of highest order first
+        if spectra[0][i] is not None:
+            continue
+        chain = chains[i]
+        n = len(chain)
+        indices = [class_of[x] for x in chain]
         zeta, n_inverse = pow(root, exponent // n, p), pow(n, -1, p)
-        for theta, row in zip(modular, table):
-            multiplicities = [n_inverse * sum(theta[powers[l]] * pow(zeta, -m * l % n, p)
-                                              for l in range(n)) % p for m in range(n)]
-            row.append(_number(sum(mult * exp(2j * pi * m / n) for m, mult in enumerate(multiplicities))))
-    return [tuple(row) for row in table]
+        zeta_powers = [pow(zeta, l, p) for l in range(n)]
+        for theta, row in zip(modular, spectra):
+            values = [theta[c] for c in indices]
+            spectrum = [n_inverse * sum(values[l] * zeta_powers[-m * l % n] for l in range(n)) % p
+                        for m in range(n)]
+            # g^l has the eigenvalues of g to the power l: this gives the spectra of all powers of g
+            for l in range(n):
+                if row[indices[l]] is None:
+                    divisor = gcd(n, l)
+                    power = [0] * (n // divisor)
+                    for m, multiplicity in enumerate(spectrum):
+                        power[m * (l // divisor) % len(power)] += multiplicity
+                    row[indices[l]] = tuple(power)
+    return [tuple(row) for row in spectra]
 
 
 # --- Mulliken symbols -------------------------------------------------------------------
 
-_X, _Y, _Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
-_C = SymmetryOperation.rotation
-_S = SymmetryOperation.improper_rotation
-
-# axes in the order in which they are preferred for the representatives of cubic groups,
-# as SymmetryOperation.describe() gives them: the coordinate axes, the C3 axis (1, 1, 1)
-# and the C5 axis (0, 1, φ) of the generators
-_PREFERRED_AXES = [_C(axis, 3).describe().axis for axis in (_Z, _X, _Y, (1, 1, 1), (0, 1, (1 + 5 ** 0.5) / 2))]
-_COORDINATE_AXES = _PREFERRED_AXES[:3]
-
-
-def has_principal_axis(operations):
-    """False for cubic and icosahedral groups: they have rotations of order > 2 not about z."""
-    for op in operations:
-        kind, axis, n, _ = op.describe()
-        if kind == 'C' and n > 2 and axis != _Z:
-            return False
-    return True
-
-
-def axis_rank(axis):
-    """Position of an axis in the order z, x, y, (1, 1, 1), (0, 1, φ), then all others."""
-    return _PREFERRED_AXES.index(axis) if axis in _PREFERRED_AXES else len(_PREFERRED_AXES)
-
-
-def is_coordinate_axis(axis):
-    return axis in _COORDINATE_AXES
-
-
 _LETTERS = {1: 'a', 2: 'e', 3: 't', 4: 'g', 5: 'h'}
 _LETTER_ORDER = 'abetgh'
+_QUARTER = Fraction(1, 4)
+
+
+def has_principal_axis(elements):
+    """False for cubic and icosahedral groups, whose operations are `Polyhedral`."""
+    return all(isinstance(element, Axial) for element in elements)
 
 
 def mulliken_table(classes, irreps):
@@ -245,21 +287,22 @@ def mulliken_table(classes, irreps):
 
     Parameters
     ----------
-        classes : sequence of ConjugacyClass
+        classes : sequence of sequences of `Axial` or of `Polyhedral`
+            The operations of each class.
         irreps : iterable of tuple
-            Characters of the irreps, one per class.
+            The spectra of the irreps, one per class, as `characters` gives them.
 
     Returns
     -------
         tuple of (str, tuple)
-            Lowercase Mulliken symbol and characters of each irrep, sorted.
+            Lowercase Mulliken symbol and spectra of each irrep, sorted.
 
     Raises
     ------
         ValueError
             If two irreps get the same symbol.
     """
-    index = OperationMap((op, i) for i, c in enumerate(classes) for op in c)
+    index = {element: i for i, c in enumerate(classes) for element in c}
     irreps = [tuple(irrep) for irrep in irreps]
     if has_principal_axis(index):
         entries = _axial_entries(index, irreps)
@@ -274,73 +317,84 @@ def mulliken_table(classes, irreps):
     return table
 
 
-def _parity(index, irrep):
+def _phase(spectrum):
+    """The eigenvalue exp(2πi phase) of an operation in a one-dimensional irrep, as a fraction of a turn."""
+    return Fraction(spectrum.index(1), len(spectrum))
+
+
+def _parity(index, irrep, kind):
     """Index (0 or 1) and mark of an irrep under i, else under σh, else ('', 0)."""
-    for op, marks in ((SymmetryOperation.inversion(), ('g', 'u')), (SymmetryOperation.reflection(_Z), ('p', 'pp'))):
-        if op in index:
-            parity = 0 if irrep[index[op]] > 0 else 1
+    for operation, marks in ((kind.INVERSION, ('g', 'u')), (kind.SIGMA_H, ('p', 'pp'))):
+        if operation in index:
+            # i and σh commute with all operations: they act as 1 or as -1
+            parity = 0 if irrep[index[operation]][1] == 0 else 1
             return parity, marks[parity]
     return 0, ''
 
 
 def _cubic_entries(index, irreps):
     """[parity, letter, subscript, component, mark, irrep] of the irreps of a cubic group."""
-    inversion = SymmetryOperation.inversion() in index
+    inversion = Polyhedral.INVERSION in index
+    identity = index[Polyhedral.IDENTITY]
 
-    def key(op):
-        kind, axis, n, k = op.describe()
-        return (-op.order, axis_rank(axis), k, axis)
-    principal = min((op for op in index if op.describe().kind in 'CS' and (op.is_proper or not inversion)), key=key)
+    def key(item):
+        element, description = item
+        order = len(irreps[0][index[element]])
+        return (-order, axis_rank(description.axis), description.k, unit_vector(description.axis))
+    described = [(element, element.describe()) for element in index]
+    principal = index[min(((element, description) for element, description in described
+                           if description.kind == 'C' or (description.kind == 'S' and not inversion)), key=key)[0]]
     entries = []
     for irrep in irreps:
-        value = irrep[index[principal]]
-        parity, mark = _parity(index, irrep)
-        if isinstance(value, complex):
-            entries.append([parity, 'e', 0, 'a' if value.imag > 0 else 'b', mark, irrep])
+        dimension = sum(irrep[identity])
+        parity, mark = _parity(index, irrep, Polyhedral)
+        if dimension == 1 and _phase(irrep[principal]) not in (0, Fraction(1, 2)):
+            entries.append([parity, 'e', 0, 'a' if _phase(irrep[principal]) < Fraction(1, 2) else 'b', mark, irrep])
         else:
-            entries.append([parity, _LETTERS[irrep[0]], 0, '', mark, irrep])
+            entries.append([parity, _LETTERS[dimension], 0, '', mark, irrep])
     for parity, letter in {(e[0], e[1]) for e in entries if not e[3]}:
         same = [e for e in entries if (e[0], e[1]) == (parity, letter)]
         if len(same) > 1:
-            for subscript, entry in enumerate(sorted(same, key=lambda e: -e[5][index[principal]]), 1):
+            for subscript, entry in enumerate(sorted(same, key=lambda e: -character(e[5][principal])), 1):
                 entry[2] = subscript
     return entries
 
 
 def _axial_entries(index, irreps):
     """[parity, letter, subscript, component, mark, irrep] of the irreps of an axial group."""
-    def character(irrep, op):
-        return irrep[index[op]]
+    identity = index[Axial.IDENTITY]
+    n = max(m for m in range(1, len(index) + 1) if Axial.rotation(m) in index)
+    principal = Axial.rotation(n) if n > 1 else None
+    if Axial.INVERSION not in index and Axial.improper_rotation(2 * n) in index:  # σh and S_2n would give C_2n
+        principal = Axial.improper_rotation(2 * n)
+    d2_axes = [Axial.rotation(2), Axial.c2(_QUARTER), Axial.c2()]  # C2(z), C2(y), C2(x)
+    is_d2 = principal == Axial.rotation(2) and all(element in index for element in d2_axes)
+    secondary = next((element for element in (Axial.c2(), Axial.reflection()) if element in index), None)
 
-    inversion = SymmetryOperation.inversion()
-    n = max(m for m in range(1, len(index) + 1) if _C(_Z, m) in index)
-    principal = _C(_Z, n) if n > 1 else None
-    if inversion not in index and _S(_Z, 2 * n) in index:  # σh and S_2n would give C_2n
-        principal = _S(_Z, 2 * n)
-    d2_axes = [_C(_Z, 2), _C(_Y, 2), _C(_X, 2)]
-    is_d2 = n == 2 and principal.is_proper and all(op in index for op in d2_axes)
-    secondary = next((op for op in (_C(_X, 2), SymmetryOperation.reflection(_Y)) if op in index), None)
+    def symmetric(irrep, element):
+        return _phase(irrep[index[element]]) == 0
 
     entries = []
     for irrep in irreps:
-        dimension = irrep[0]
-        parity, mark = _parity(index, irrep)
+        dimension = sum(irrep[identity])
+        parity, mark = _parity(index, irrep, Axial)
         component = ''
-        if any(isinstance(x, complex) for x in irrep):
-            letter, value = 'e', character(irrep, principal)
-            subscript = round(abs(phase(value)) * principal.order / (2 * pi))
-            component = 'a' if value.imag > 0 else 'b'
-        elif dimension == 2:
-            letter = 'e'
-            angle = acos(character(irrep, principal) / 2)
-            subscript = round(angle * principal.order / (2 * pi))
+        if dimension == 2:
+            # P has the eigenvalues exp(±2πik/m)
+            letter, spectrum = 'e', irrep[index[principal]]
+            subscript = next(k for k in range(1, len(spectrum)) if spectrum[k])
+        elif principal is not None and _phase(irrep[index[principal]]) not in (0, Fraction(1, 2)):
+            # one of a pair of complex conjugate irreps
+            letter, phase = 'e', _phase(irrep[index[principal]])
+            subscript = int(min(phase, 1 - phase) * len(irrep[index[principal]]))
+            component = 'a' if phase < Fraction(1, 2) else 'b'
         elif is_d2:
-            symmetric = [character(irrep, op) > 0 for op in d2_axes]
-            letter = 'a' if all(symmetric) else 'b'
-            subscript = 0 if all(symmetric) else symmetric.index(True) + 1
+            symmetries = [symmetric(irrep, element) for element in d2_axes]
+            letter = 'a' if all(symmetries) else 'b'
+            subscript = 0 if all(symmetries) else symmetries.index(True) + 1
         else:
-            letter = 'a' if principal is None or character(irrep, principal) > 0 else 'b'
-            subscript = 0 if secondary is None else (1 if character(irrep, secondary) > 0 else 2)
+            letter = 'a' if principal is None or symmetric(irrep, principal) else 'b'
+            subscript = 0 if secondary is None else (1 if symmetric(irrep, secondary) else 2)
         entries.append([parity, letter, subscript, component, mark, irrep])
 
     # a single E (or E pair) with its g/u or ′/″ gets no subscript

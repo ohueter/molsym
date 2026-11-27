@@ -116,10 +116,13 @@ def test_complex_pair_of_t_follows_c3_about_111():
     (Op.improper_rotation((1, 1, 1), 6, 5), 'S6⁵'), (Op.reflection((1, 0, 0)), 'σh'), (Op.reflection((1, 1, 0)), 'σd'),
 ])
 def test_cubic_class_label(operation, label):
-    assert pointgroup._cubic_class_label(operation) == label
+    group = pointgroup._generate(('ih' if operation.order in (5, 10) else 'oh', None))
+    element = next(element for members, c in zip(group.elements, group.classes)
+                   for element, op in zip(members, c) if op == operation)
+    assert pointgroup._cubic_class_label(element.describe()) == label
 
 
 def test_cubic_groups_have_no_principal_axis():
     from molsym.character_table import has_principal_axis
-    assert not has_principal_axis(PointGroup('T').operations)
-    assert has_principal_axis(PointGroup('D6h').operations)
+    assert not has_principal_axis(pointgroup._generate(('t', None)).class_of)
+    assert has_principal_axis(pointgroup._generate(('dnh', 6)).class_of)

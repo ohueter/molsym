@@ -1,45 +1,45 @@
 """
-Tests for the derivation of character tables and Mulliken symbols from the classes of a group
-(molsym.character_table), also for groups that molsym does not define (yet).
+Tests for the derivation of character tables and Mulliken symbols from the generators of a
+group (molsym.character_table), also for groups that molsym does not define (yet).
 """
 from cmath import exp
 from functools import lru_cache
-from math import cos, pi, sqrt
+from math import cos, pi
 
 import pytest
 
-from molsym import ConjugacyClass, SymmetryOperation as Op
-from molsym import character_table, pointgroup
-from molsym.character_table import characters, mulliken_table
-from molsym.pointgroup import _closure, _conjugacy_classes
+from molsym import character_table
+from molsym.character_table import character, characters, mulliken_table
+from molsym.exact import Axial, Polyhedral
+from molsym.pointgroup import _closure, _conjugacy_classes, _multiplication_table
 
-X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
-C, S, SIGMA, I = Op.rotation, Op.improper_rotation, Op.reflection, Op.inversion()
-PHI = (1 + sqrt(5)) / 2
+# operations about z, C2 about x and the reflection in the xz plane
+C, S, C2X, SIGMA_XZ = Axial.rotation, Axial.improper_rotation, Axial.c2(), Axial.reflection()
+I, SIGMA_H = Axial.INVERSION, Axial.SIGMA_H
 
 GENERATORS = {
     'C1': [],
     'Ci': [I],
-    'Cs': [SIGMA(Z)],
-    'C3': [C(Z, 3)],
-    'S4': [S(Z, 4)],
-    'C2h': [C(Z, 2), I],
-    'C3h': [C(Z, 3), SIGMA(Z)],
-    'D2': [C(Z, 2), C(X, 2)],
-    'C4v': [C(Z, 4), SIGMA(Y)],
-    'C5v': [C(Z, 5), SIGMA(Y)],
-    'C6v': [C(Z, 6), SIGMA(Y)],
-    'D2d': [S(Z, 4), C(X, 2)],
-    'D3d': [C(Z, 3), C(X, 2), I],
-    'D3h': [C(Z, 3), C(X, 2), SIGMA(Z)],
-    'D4d': [S(Z, 8), C(X, 2)],
-    'D4h': [C(Z, 4), C(X, 2), I],
-    'D5h': [C(Z, 5), C(X, 2), SIGMA(Z)],
-    'D6d': [S(Z, 12), C(X, 2)],
-    'T': [C(Z, 2), C((1, 1, 1), 3)],
-    'Td': [S(Z, 4), C((1, 1, 1), 3)],
-    'O': [C(Z, 4), C((1, 1, 1), 3)],
-    'Ih': [C(Z, 2), C((1, 1, 1), 3), C((0, 1, PHI), 5), I],
+    'Cs': [SIGMA_H],
+    'C3': [C(3)],
+    'S4': [S(4)],
+    'C2h': [C(2), I],
+    'C3h': [C(3), SIGMA_H],
+    'D2': [C(2), C2X],
+    'C4v': [C(4), SIGMA_XZ],
+    'C5v': [C(5), SIGMA_XZ],
+    'C6v': [C(6), SIGMA_XZ],
+    'D2d': [S(4), C2X],
+    'D3d': [C(3), C2X, I],
+    'D3h': [C(3), C2X, SIGMA_H],
+    'D4d': [S(8), C2X],
+    'D4h': [C(4), C2X, I],
+    'D5h': [C(5), C2X, SIGMA_H],
+    'D6d': [S(12), C2X],
+    'T': [Polyhedral.C2, Polyhedral.C3],
+    'Td': [Polyhedral.S4, Polyhedral.C3],
+    'O': [Polyhedral.C4, Polyhedral.C3],
+    'Ih': [Polyhedral.C2, Polyhedral.C3, Polyhedral.C5, Polyhedral.INVERSION],
 }
 
 # Mulliken symbols in textbook order (eg. Cotton, Katzer)
@@ -69,15 +69,19 @@ SYMBOLS = {
 }
 
 
-def classes_of(name):
-    return [ConjugacyClass(str(c[0]), c) for c in _conjugacy_classes(_closure(GENERATORS[name]))]
-
-
 @lru_cache(maxsize=None)
+def derive(name):
+    """Classes (of exact operations) and irreps (as spectra) of a group, with columns in a fixed order."""
+    elements, images = _closure(GENERATORS[name])
+    table = _multiplication_table(images)
+    classes = _conjugacy_classes(table)
+    return [[elements[i] for i in c] for c in classes], characters(table, classes)
+
+
 def table_of(name):
-    """Classes and derived character table of a group, with columns in a fixed order."""
-    classes = classes_of(name)
-    return classes, characters(classes)
+    """Classes and character table of a group."""
+    classes, irreps = derive(name)
+    return classes, [tuple(character(spectrum) for spectrum in irrep) for irrep in irreps]
 
 
 def column(classes, irrep, op):
@@ -116,7 +120,7 @@ def test_column_orthogonality(name):
 
 def test_complex_characters_of_c3():
     classes, table = table_of('C3')
-    c3 = C(Z, 3)
+    c3 = C(3)
     values = sorted((column(classes, irrep, c3) for irrep in table), key=lambda z: complex(z).imag)
     omega = exp(2j * pi / 3)
     assert values[0] == pytest.approx(omega.conjugate()) and type(values[0]) is complex
@@ -126,7 +130,7 @@ def test_complex_characters_of_c3():
 
 def test_irrational_characters_of_c5v():
     classes, table = table_of('C5v')
-    values = sorted(column(classes, irrep, C(Z, 5)) for irrep in table if irrep[0] == 2)
+    values = sorted(column(classes, irrep, C(5)) for irrep in table if irrep[0] == 2)
     assert values == [round(2 * cos(4 * pi / 5), 12), round(2 * cos(2 * pi / 5), 12)]
     assert all(type(x) is float for x in values)
 
@@ -138,37 +142,55 @@ def test_icosahedral_dimensions():
 
 @pytest.mark.parametrize('name', SYMBOLS)
 def test_mulliken_symbols(name):
-    classes, table = table_of(name)
-    assert ' '.join(s for s, _ in mulliken_table(classes, table)) == SYMBOLS[name]
+    classes, irreps = derive(name)
+    assert ' '.join(s for s, _ in mulliken_table(classes, irreps)) == SYMBOLS[name]
 
 
 @pytest.mark.parametrize('name', SYMBOLS)
-def test_mulliken_table_keeps_the_characters(name):
-    classes, table = table_of(name)
-    assert sorted((irrep for _, irrep in mulliken_table(classes, table)), key=repr) == sorted(table, key=repr)
+def test_mulliken_table_keeps_the_irreps(name):
+    classes, irreps = derive(name)
+    assert sorted(irrep for _, irrep in mulliken_table(classes, irreps)) == sorted(irreps)
+
+
+@pytest.mark.parametrize('name', GENERATORS)
+def test_spectra(name):
+    # one multiplicity per eigenvalue exp(2πik/o) of an operation of order o; they add up to the dimension
+    classes, irreps = derive(name)
+    for irrep in irreps:
+        dimension = irrep[0][0]
+        for members, spectrum in zip(classes, irrep):
+            order = next(m for m in range(1, 200) if _power(members[0], m) == _power(members[0], 0))
+            assert len(spectrum) == order and sum(spectrum) == dimension and min(spectrum) >= 0
+
+
+def _power(element, exponent):
+    result = element * element.inverse()
+    for _ in range(exponent):
+        result = element * result
+    return result
 
 
 def test_e_subscript_follows_principal_rotation():
     # E_k: C6 acts as a rotation by 2πk/6, so χ(C6) = 2cos(2πk/6)
-    classes, table = table_of('C6v')
-    for symbol, irrep in mulliken_table(classes, table):
+    classes, irreps = derive('C6v')
+    for symbol, irrep in mulliken_table(classes, irreps):
         if symbol.startswith('e'):
-            assert column(classes, irrep, C(Z, 6)) == round(2 * cos(2 * pi * int(symbol[1]) / 6))
+            assert character(column(classes, irrep, C(6))) == round(2 * cos(2 * pi * int(symbol[1]) / 6))
 
 
 def test_b_symbols_of_d2d_follow_s4():
     # B is antisymmetric under S4, but symmetric under C2 = S4^2
-    classes, table = table_of('D2d')
-    for symbol, irrep in mulliken_table(classes, table):
+    classes, irreps = derive('D2d')
+    for symbol, irrep in mulliken_table(classes, irreps):
         if symbol.startswith('b'):
-            assert column(classes, irrep, S(Z, 4)) == -1
-            assert column(classes, irrep, C(Z, 2)) == 1
+            assert character(column(classes, irrep, S(4))) == -1
+            assert character(column(classes, irrep, C(2))) == 1
 
 
 def test_duplicate_symbols_raise():
-    classes, table = table_of('C4v')
+    classes, irreps = derive('C4v')
     with pytest.raises(ValueError, match='same Mulliken symbol'):
-        mulliken_table(classes, table + table[:1])
+        mulliken_table(classes, irreps + irreps[:1])
 
 
 # --- helpers ------------------------------------------------------------------------

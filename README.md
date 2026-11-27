@@ -10,11 +10,11 @@ T, Td, Th, O, Oh, I and Ih. The named classes `C1`, `C2v`, `D3`, `D2h` and `D6h`
 shorthands. Linear groups (C∞v, D∞h) are not supported.
 
 A point group is defined in `pointgroup.py` by its generators only (`_GENERATORS`); its
-classes, their order, its irreps, characters and Mulliken symbols are all derived from them.
+classes, their order, its irreps, characters and Mulliken symbols are all derived from them,
+in exact arithmetic (see Exactness below).
 Point groups with up to 1000 symmetry operations are supported (n ≤ 250 for Dnh and Dnd),
-but large ones take long to derive: D24h (96 operations) about half a second, D48h (192
-operations) about three seconds and C128 most of a minute; groups with n ≤ 12 about 0.1
-seconds or less.
+but large ones take long to derive: D24h (96 operations) about 0.2 seconds, D48h (192
+operations) about one second and C128 about twelve; groups with n ≤ 12 less than 0.1 seconds.
 
 Installation and tests
 ----------------------
@@ -28,11 +28,23 @@ pytest --cov    # with line and branch coverage report
 
 Conventions
 -----------
-**Character tables** are derived from the classes of symmetry operations with Dixon's
-method (exact, in modular arithmetic; `molsym/character_table.py`). For C1, C2v, D3, D2h and
-D6h they reproduce the tables of
+**Character tables** are derived from the multiplication table of the symmetry operations
+with Dixon's method (exact, in modular arithmetic; `molsym/character_table.py`). For C1, C2v,
+D3, D2h and D6h they reproduce the tables of
 [Gernot Katzer](http://www.gernot-katzers-spice-pages.com/character_tables/), whose
 axis conventions molsym uses.
+
+**Exactness**: no floating point number decides whether two things are equal.
+* The point groups are generated from operations in exact arithmetic (`molsym/exact.py`).
+  An operation of a group with a principal axis is a rotation about z by a rational fraction
+  of a turn, optionally combined with the reflections y → −y and z → −z: its angle is stored,
+  not its cosine. An operation of a cubic or icosahedral group is a matrix with entries
+  a + b√5, a and b rational. Each group is its multiplication table of integers.
+* The characters are kept as the multiplicities of the eigenvalues exp(2πik/o) of each
+  operation (of order o) in each irrep, which are integers. Mulliken symbols, products of
+  irreps and `lower` are computed from them, the latter two in modular arithmetic.
+* Floats are used to show operations and characters, and where they are given: the matrix
+  or axis of a `SymmetryOperation`, an orientation, and the characters passed to `reduce`.
 
 **Axes**: z is the principal axis. C2′ axes and σv planes contain the x axis; the other
 C2 axes perpendicular to z are C2″, the other planes containing z are σd. Cubic groups have
@@ -99,7 +111,8 @@ S6(z) S6^5(z)
 **Characters** are tuples, one number per column: ints where they are integers, else
 floats or complex numbers rounded to 12 digits (e.g. 2cos72° = 0.61803398875 in C5v,
 exp(2πi/3) = (-0.5+0.866025403784j) in C3), which `reduce` handles up to a rounding error,
-using the complex conjugate of the irreps' characters. `PointGroup.symop_multiplicity`
+using the complex conjugate of the irreps' characters. Products of irreps and `lower` do not
+use these rounded numbers. `PointGroup.symop_multiplicity`
 holds the number of operations in each class, `PointGroup.order` the group order.
 The dimension of an irrep is its character under E (`IrreducibleRepresentation.dimension`);
 `IrreducibleRepresentation.degenerate` is true for dimensions above one.
@@ -196,8 +209,8 @@ Cartesian coordinates:
 * Operations are equal if their matrix entries round to the same points of a grid of 1e-8,
   so rounding errors cancel out (`C6**6 == E`) and operations can be collected in sets.
   Only an entry on a boundary of the grid (about one in 10^7) can make two matrices of one
-  operation differ; `molsym.symmetry_operation.OperationMap`, which the point groups are
-  built with, finds operations in spite of that.
+  operation differ. The point groups do not depend on this: a `SymmetryOperation` is how
+  their exact operations are shown, and applied to coordinates.
 * `str()` gives the Schoenflies symbol with its axis, e.g. `C6^5(z)`, `S3^5(z)`, `σ(xz)`.
   Axes point in the direction whose first non-zero component is positive, so a rotation
   by 60° about −z is `C6^5(z)`. Improper rotations use odd powers: `S3^5`, not `S3^2`,
@@ -217,7 +230,8 @@ These conventions are checked by `tests/test_character_tables.py`, which compare
 derived tables with Katzer's, derives characters of x, y, z, rotations and the benzene σ
 and π orbitals from 3×3 matrices of the symmetry operations and reduces them.
 `tests/test_derivation.py` checks the derivation directly from generators, from Ci to Ih,
-and `tests/test_cubic.py` the irreps of x, y, z, rotations and d orbitals in the cubic groups.
+`tests/test_cubic.py` the irreps of x, y, z, rotations and d orbitals in the cubic groups,
+and `tests/test_exact.py` the exact operations against their matrices.
 
 Resources used for creating this package:
 * J.M. Hollas, "Symmetry in Molecules," Chapman&Hall, London (1972)
