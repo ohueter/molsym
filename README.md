@@ -4,10 +4,9 @@ Molecular symmetry point group and irreducible representation objects supporting
 
 This package is under development. Names and functionality are likely to change.
 
-Currently supported point groups: C1, Cs, Ci, C2, C2h, and Cnv, Dn, Dnh, Dnd for any n
+Currently supported point groups: C1, Cs, Ci, and Cn, Cnv, Cnh, Dn, Dnh, Dnd, Sn for any n
 (eg. `PointGroup('D5h')` or `PointGroup('Dnh', n=5)`); the named classes `C1`, `C2v`, `D3`,
-`D2h` and `D6h` are shorthands. Groups with complex characters (Cn and Cnh for n ≥ 3, Sn)
-and the cubic and icosahedral groups are not supported yet.
+`D2h` and `D6h` are shorthands. The cubic and icosahedral groups are not supported yet.
 
 A point group is defined in `pointgroup.py` by its generators only (`_GENERATORS`); its
 classes, their order, its irreps, characters and Mulliken symbols are all derived from them.
@@ -73,8 +72,9 @@ S6(z) S6^5(z)
 ```
 
 **Characters** are tuples, one number per column: ints where they are integers, else
-floats rounded to 12 digits (e.g. 2cos72° = 0.61803398875 in C5v), which `reduce` handles
-up to a rounding error. `PointGroup.symop_multiplicity`
+floats or complex numbers rounded to 12 digits (e.g. 2cos72° = 0.61803398875 in C5v,
+exp(2πi/3) = (-0.5+0.866025403784j) in C3), which `reduce` handles up to a rounding error,
+using the complex conjugate of the irreps' characters. `PointGroup.symop_multiplicity`
 holds the number of operations in each class, `PointGroup.order` the group order.
 The dimension of an irrep is its character under E (`IrreducibleRepresentation.dimension`);
 `IrreducibleRepresentation.degenerate` is true for dimensions above one.
@@ -89,12 +89,17 @@ characters under these operations:
 * Subscripts 1, 2 of A and B: symmetric or antisymmetric under C2(x) (C2′), or if there is
   none, under σ(xz) (σv). E_k, if there are several E: the principal rotation (C_n or
   S_2n) of order m acts on it as a rotation by 2πk/m.
+* Separably degenerate E (in Cn, Cnh, Sn): a pair of complex conjugate one-dimensional
+  irreps, named by the E symbol with `a` or `b` appended. The principal rotation multiplies
+  the `a` irrep by exp(+2πik/m), the `b` irrep by exp(−2πik/m): `ea`, `eb` in C3, `e1a`,
+  `e1b`, `e2a`, `e2b` in C5, `ega`, `egb` in S6, `eppa`, `eppb` in C3h. They are
+  one-dimensional (`dimension == 1`), and `ea * ea` is `eb` in C3.
 * g, u: symmetric or antisymmetric under i; without i, ′ and ″ under σh. Primes are
   spelled `p` and `pp` (`a1p` for A1′, `a1pp` for A1″), so that every symbol works as an
   attribute name (`d3h.a1pp`).
 
 Their canonical order is the row order of the character table: g before u (′ before ″),
-then A, B, E, then by subscript. It starts with the totally symmetric irrep
+then A, B, E, then by subscript, then `a` before `b`. It starts with the totally symmetric irrep
 (`PointGroup.ts`). Every list returned by molsym is sorted in this order.
 
 **Operations**:
@@ -190,5 +195,3 @@ TODO / Backlog
         * aliases for symbols with primes, so that `d3h("a1'")` and `d3h('a1′')` give `d3h.a1p`
           (do this last, once everything else is done)
         * lowering of symmetry when multiplied with an irrep from a different point group, if possible.
-        * complex characters (e.g. C3, C4h): complex conjugate in `PointGroup.reduce`,
-          and handling of separably degenerate E pairs

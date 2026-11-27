@@ -20,7 +20,7 @@ The Mulliken symbols follow R. S. Mulliken, J. Chem. Phys. 23, 1997 (1955), and 
 axis convention of molsym: z is the principal axis, C2′ axes and σv planes contain x.
 """
 
-from cmath import exp, pi
+from cmath import exp, phase, pi
 from math import acos, isqrt, lcm
 
 from molsym.symmetry_operation import SymmetryOperation
@@ -182,25 +182,28 @@ def mulliken_table(classes, irreps):
     Name the irreps of an axial point group by their Mulliken symbols and sort them.
 
     * The letter is A or B for one-dimensional irreps, symmetric or antisymmetric under
-      the principal operation P, and E for two-dimensional ones. P is the rotation C_n
+      the principal operation P, and E for two-dimensional ones and for the pairs of complex
+      conjugate one-dimensional irreps (separably degenerate E). P is the rotation C_n
       about z of highest order, or S_2n about z if the group contains it but not i
       (eg. S4 in D2d; in D3d, S6 = i C3^2 gives the g/u labels instead).
     * D2, D2h: A is symmetric under all C2, B1, B2, B3 are symmetric under C2(z), C2(y), C2(x).
     * Subscript 1 or 2 for A and B: symmetric or antisymmetric under C2(x), or if there
       is none, under the reflection in the xz plane. Subscript k for E if there are several
       E with the same g/u or ′/″: P acts on E_k as a rotation by 2πk/m, m being its order.
+    * The two irreps of a separably degenerate E end in a and b: P acts on the a irrep as
+      multiplication by exp(+2πik/m), on the b irrep by exp(-2πik/m) (eg. e1a, e1b; ega, egb).
     * g/u: symmetric or antisymmetric under i; else ′/″: under σh, the reflection in xy.
       Primes are spelled p and pp (a1p for A1′, a1pp for A1″), so that symbols are valid
       Python names.
 
-    The irreps are sorted by g/u (or ′/″), then by letter, then by subscript, which puts
-    the totally symmetric irrep first.
+    The irreps are sorted by g/u (or ′/″), then by letter, then by subscript, then a before
+    b, which puts the totally symmetric irrep first.
 
     Parameters
     ----------
         classes : sequence of ConjugacyClass
         irreps : iterable of tuple
-            Real characters of the irreps, one per class.
+            Characters of the irreps, one per class.
 
     Returns
     -------
@@ -210,14 +213,12 @@ def mulliken_table(classes, irreps):
     Raises
     ------
         NotImplementedError
-            For complex characters, and for groups without principal axis z (cubic groups).
+            For groups without principal axis z (cubic groups).
         ValueError
             If two irreps get the same symbol.
     """
     index = {op: i for i, c in enumerate(classes) for op in c}
     irreps = [tuple(irrep) for irrep in irreps]
-    if any(isinstance(x, complex) for irrep in irreps for x in irrep):
-        raise NotImplementedError('Mulliken symbols for complex characters are not implemented')
     for op in index:
         description = op.describe()
         if description.kind == 'C' and description.n > 2 and description.axis != _Z:
@@ -245,7 +246,12 @@ def mulliken_table(classes, irreps):
         else:
             marks, mark = ('',), 1
         parity = 0 if mark > 0 else 1
-        if dimension == 2:
+        component = ''
+        if any(isinstance(x, complex) for x in irrep):
+            letter, value = 'e', character(irrep, principal)
+            subscript = round(abs(phase(value)) * principal.order / (2 * pi))
+            component = 'a' if value.imag > 0 else 'b'
+        elif dimension == 2:
             letter = 'e'
             angle = acos(character(irrep, principal) / 2)
             subscript = round(angle * principal.order / (2 * pi))
@@ -256,15 +262,16 @@ def mulliken_table(classes, irreps):
         else:
             letter = 'a' if principal is None or character(irrep, principal) > 0 else 'b'
             subscript = 0 if secondary is None else (1 if character(irrep, secondary) > 0 else 2)
-        entries.append([parity, letter, subscript, marks[parity], irrep])
+        entries.append([parity, letter, subscript, component, marks[parity], irrep])
 
+    # a single E (or E pair) with its g/u or ′/″ gets no subscript
+    single = [parity for parity in (0, 1) if len({e[2] for e in entries if e[:2] == [parity, 'e']}) == 1]
     for entry in entries:
-        parity, letter = entry[:2]
-        if letter == 'e' and sum(1 for e in entries if e[:2] == [parity, 'e']) == 1:
+        if entry[1] == 'e' and entry[0] in single:
             entry[2] = 0
-    entries.sort(key=lambda e: e[:3])
-    table = tuple((letter + (str(subscript) if subscript else '') + mark, irrep)
-                  for parity, letter, subscript, mark, irrep in entries)
+    entries.sort(key=lambda e: e[:4])
+    table = tuple((letter + (str(subscript) if subscript else '') + mark + component, irrep)
+                  for parity, letter, subscript, component, mark, irrep in entries)
     symbols = [symbol for symbol, _ in table]
     if len(set(symbols)) != len(symbols):
         raise ValueError('irreps with the same Mulliken symbol: {}'.format(', '.join(symbols)))

@@ -261,10 +261,7 @@ def _generate(key):
     generators = tuple(g for g in _GENERATORS[family](n) if g != _E)
     classes = _label_classes(_conjugacy_classes(_closure(generators)))
     operations = tuple(op for c in classes for op in c)
-    irreps = characters(classes)
-    if any(isinstance(x, complex) for irrep in irreps for x in irrep):
-        raise NotImplementedError('complex characters')
-    return generators, operations, classes, mulliken_table(classes, irreps)
+    return generators, operations, classes, mulliken_table(classes, characters(classes))
 
 
 class PointGroup(object):
@@ -315,10 +312,7 @@ class PointGroup(object):
         key = (self.pg, self.n)
         if self.pg not in _GENERATORS:
             raise ValueError('point group {} is not implemented'.format(self))
-        try:
-            table = _generate(key)[3]
-        except NotImplementedError as error:
-            raise ValueError('point group {} is not implemented ({})'.format(self, error)) from None
+        table = _generate(key)[3]
         # read-only view: the irreps define the group and must not change after construction
         self.elements = MappingProxyType({symbol: IrreducibleRepresentation(self, irrep)
                                           for symbol, irrep in table})
@@ -489,14 +483,14 @@ class PointGroup(object):
         """
         Decompose a (reducible) representation into irreducible representations.
 
-        Uses the reduction formula a_i = 1/h * sum_k g_k * chi_i(k) * chi(k), where h is the
-        group order and g_k the number of symmetry operations in class k. Only valid for
-        point groups with real characters. Integer characters are reduced exactly, others
-        (eg. 2cos72° in D5h) up to a rounding error of 1e-6.
+        Uses the reduction formula a_i = 1/h * sum_k g_k * chi_i(k)* * chi(k), where h is the
+        group order, g_k the number of symmetry operations in class k and * the complex
+        conjugate. Integer characters are reduced exactly, others (eg. 2cos72° in D5h, or
+        complex ones in C3) up to a rounding error of 1e-6.
 
         Parameters
         ----------
-            characters : tuple of int or float
+            characters : tuple of int, float or complex
                 Characters of the representation, one per class, in character table order.
 
         Returns
@@ -524,8 +518,8 @@ class PointGroup(object):
                 self, len(self.symop_multiplicity), len(characters)))
         result = []
         for irrep in self.elements.values():
-            total = sum(g * x * y for g, x, y in zip(self.symop_multiplicity, irrep.irrep, characters))
-            multiplicity = round(total / self.order)
+            total = sum(g * x.conjugate() * y for g, x, y in zip(self.symop_multiplicity, irrep.irrep, characters))
+            multiplicity = round((total / self.order).real)
             if abs(total - multiplicity * self.order) > 1e-6 * self.order or multiplicity < 0:
                 raise ArithmeticError('characters {} are not a representation of point group {}'.format(characters, self))
             result.extend([irrep] * multiplicity)

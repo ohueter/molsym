@@ -47,6 +47,9 @@ SYMBOLS = {
     'C1': 'a',
     'Ci': 'ag au',
     'Cs': 'ap app',
+    'C3': 'a ea eb',
+    'S4': 'a b ea eb',
+    'C3h': 'ap epa epb app eppa eppb',
     'C2h': 'ag bg au bu',
     'D2': 'a b1 b2 b3',
     'C4v': 'a1 a2 b1 b2 e',
@@ -138,7 +141,7 @@ def test_mulliken_symbols(name):
 @pytest.mark.parametrize('name', SYMBOLS)
 def test_mulliken_table_keeps_the_characters(name):
     classes, table = table_of(name)
-    assert sorted(irrep for _, irrep in mulliken_table(classes, table)) == sorted(table)
+    assert sorted((irrep for _, irrep in mulliken_table(classes, table)), key=repr) == sorted(table, key=repr)
 
 
 def test_e_subscript_follows_principal_rotation():
@@ -158,13 +161,7 @@ def test_b_symbols_of_d2d_follow_s4():
             assert column(classes, irrep, C(Z, 2)) == 1
 
 
-@pytest.mark.parametrize('name', ['C3', 'C3h', 'S4', 'T'])
-def test_mulliken_symbols_for_complex_characters_are_not_implemented(name):
-    with pytest.raises(NotImplementedError, match='complex'):
-        mulliken_table(*table_of(name))
-
-
-@pytest.mark.parametrize('name', ['Td', 'O', 'Ih'])
+@pytest.mark.parametrize('name', ['T', 'Td', 'O', 'Ih'])
 def test_mulliken_symbols_for_cubic_groups_are_not_implemented(name):
     with pytest.raises(NotImplementedError, match='principal axis'):
         mulliken_table(*table_of(name))
@@ -174,17 +171,6 @@ def test_duplicate_symbols_raise():
     classes, table = table_of('C4v')
     with pytest.raises(ValueError, match='same Mulliken symbol'):
         mulliken_table(classes, table + table[:1])
-
-
-@pytest.mark.parametrize('name', ['C3', 'C5', 'C3h', 'C4h', 'S4', 'S6'])
-def test_point_groups_with_complex_characters_are_not_supported(name):
-    with pytest.raises(ValueError, match=r'point group {} is not implemented \(complex characters\)'.format(name)):
-        pointgroup.PointGroup(name)
-
-
-def test_generation_of_complex_groups_raises_not_implemented():
-    with pytest.raises(NotImplementedError, match='complex characters'):
-        pointgroup._generate(('cn', 3))
 
 
 # --- helpers ------------------------------------------------------------------------

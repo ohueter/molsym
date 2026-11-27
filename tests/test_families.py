@@ -1,8 +1,9 @@
 """
-Tests for the point group families with real characters for any n (Cnv, Dn, Dnh, Dnd), and
-for the general rule that labels and orders their classes.
+Tests for the point group families for any n (Cn, Cnv, Cnh, Dn, Dnh, Dnd, Sn), for the
+general rule that labels and orders their classes, and for irrational and complex characters.
 """
 import itertools
+from cmath import exp
 from math import cos, pi
 
 import pytest
@@ -11,8 +12,9 @@ from molsym import PointGroup, SymmetryOperation as Op
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 
-ORDER = {'Cnv': 2, 'Dn': 2, 'Dnh': 4, 'Dnd': 4}  # group order / n
-FAMILIES = [(family, n) for family in ORDER for n in range(2, 11)]
+ORDER = {'Cn': 1, 'Cnv': 2, 'Cnh': 2, 'Dn': 2, 'Dnh': 4, 'Dnd': 4, 'Sn': 1}  # group order / n
+FAMILIES = [(family, n) for family in ORDER for n in range(2, 11)
+            if not (family == 'Sn' and (n < 4 or n % 2))]
 
 
 def group(family, n):
@@ -28,7 +30,7 @@ def test_family_sweep(family, n):
     assert all(x == 1 for x in pg.ts.irrep) and next(iter(pg.elements.values())) is pg.ts
     assert sum(irrep.dimension ** 2 for irrep in pg.elements.values()) == pg.order
     for a, b in itertools.product(pg.elements.values(), repeat=2):
-        product = sum(g * x * y for g, x, y in zip(pg.symop_multiplicity, a.irrep, b.irrep))
+        product = sum(g * x * y.conjugate() for g, x, y in zip(pg.symop_multiplicity, a.irrep, b.irrep))
         assert product == pytest.approx(pg.order if a is b else 0, abs=1e-9)
 
 
@@ -145,3 +147,71 @@ def test_reduce_rejects_characters_that_are_slightly_off():
 def test_identity_is_no_generator():
     assert PointGroup('C1').generators == ()
     assert PointGroup('Cs').generators == (Op.reflection(Z),)
+
+
+# --- complex characters -------------------------------------------------------------
+
+COMPLEX_SYMBOLS = {
+    'C3': 'a ea eb',
+    'C4': 'a b ea eb',
+    'C5': 'a e1a e1b e2a e2b',
+    'C6': 'a b e1a e1b e2a e2b',
+    'S4': 'a b ea eb',
+    'S6': 'ag ega egb au eua eub',
+    'S8': 'a b e1a e1b e2a e2b e3a e3b',
+    'C3h': 'ap epa epb app eppa eppb',
+    'C4h': 'ag bg ega egb au bu eua eub',
+    'C6h': 'ag bg e1ga e1gb e2ga e2gb au bu e1ua e1ub e2ua e2ub',
+}
+
+
+@pytest.mark.parametrize('name', COMPLEX_SYMBOLS)
+def test_complex_symbols(name):
+    assert ' '.join(PointGroup(name).elements) == COMPLEX_SYMBOLS[name]
+
+
+@pytest.mark.parametrize('name', COMPLEX_SYMBOLS)
+def test_separable_pairs_are_complex_conjugates(name):
+    pg = PointGroup(name)
+    for symbol, irrep in pg.elements.items():
+        if symbol.startswith('e') and symbol.endswith('a'):
+            partner = pg.elements[symbol[:-1] + 'b']
+            assert all(complex(y) == pytest.approx(complex(x).conjugate()) for x, y in zip(irrep.irrep, partner.irrep))
+            assert irrep.dimension == 1 and not irrep.degenerate
+
+
+@pytest.mark.parametrize('name, principal, k', [('C3', 'C3', {'ea': 1}), ('C5', 'C5', {'e1a': 1, 'e2a': 2}),
+                                               ('S4', 'S4', {'ea': 1}), ('S8', 'S8', {'e1a': 1, 'e3a': 3})])
+def test_a_component_turns_counterclockwise(name, principal, k):
+    """The principal rotation of order m multiplies the a component by exp(+2πik/m)."""
+    pg = PointGroup(name)
+    column = [c.label for c in pg.classes].index(principal)
+    m = pg.classes[column].representative.order
+    for symbol, power in k.items():
+        assert complex(pg.elements[symbol].irrep[column]) == pytest.approx(exp(2j * pi * power / m))
+
+
+def test_complex_products():
+    c3 = PointGroup('C3')
+    assert c3.ea * c3.ea is c3.eb
+    assert c3.ea * c3.eb is c3.a
+    assert c3.ea ** 3 is c3.a
+    c6h = PointGroup('C6h')
+    assert c6h.e1ga * c6h.e1ga is c6h.e2ga
+    assert c6h.e1ga * c6h.e1gb is c6h.ag
+    assert c6h.e1ga * c6h.e2ua is c6h.bu
+
+
+def test_reduce_complex_representation():
+    c3 = PointGroup('C3')
+    # x, y, z: z is a, x ± iy are ea and eb
+    assert [str(x) for x in c3.reduce([3, 0, 0])] == ['a', 'ea', 'eb']
+    assert [str(x) for x in c3.reduce(c3.ea.irrep)] == ['ea']
+    with pytest.raises(ArithmeticError):
+        c3.reduce([1, 1j, -1j])
+
+
+def test_complex_irrep_repr_round_trips():
+    from molsym import IrreducibleRepresentation  # noqa: F401, used by eval
+    c3 = PointGroup('C3')
+    assert eval(repr(c3.ea)) == c3.ea
