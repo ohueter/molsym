@@ -5,7 +5,7 @@ from math import cos, pi, sin, sqrt
 import pytest
 
 from molsym import SymmetryOperation as Op
-from molsym.symmetry_operation import Description
+from molsym.symmetry_operation import Description, OperationMap
 
 from .test_character_tables import CLASSES
 
@@ -204,6 +204,62 @@ def test_equality_tolerates_rounding_errors():
     assert c6 ** 2 == Op.rotation(Z, 3)
     assert len({c6 ** k for k in range(60)}) == 6
     assert c6 != Op.rotation(Z, 6, 5)
+
+
+@pytest.mark.parametrize('n', [24, 25, 67, 97, 150])
+def test_powers_equal_the_rotation_by_the_multiple_angle(n):
+    # rounding every product to 12 decimals made these differ, eg. C67**20 and C67^20
+    cn, sn = Op.rotation(Z, n), Op.improper_rotation(Z, n)
+    power, improper_power = E, E
+    for k in range(1, 2 * n + 1):
+        power, improper_power = cn * power, sn * improper_power
+        assert power == Op.rotation(Z, n, k), k
+        assert improper_power == Op.improper_rotation(Z, n, k), k
+
+
+def test_long_products_stay_orthogonal():
+    s96 = Op.improper_rotation(Z, 96)
+    assert (s96 ** 95) ** 95 == s96  # 95 * 95 = 1 (mod 192); raised "matrix is not orthogonal"
+
+
+def test_only_multiples_of_one_half_are_snapped():
+    c12 = Op.rotation(Z, 12)
+    assert c12.matrix[0] == (cos(pi / 6), -0.5, 0.0)
+    assert (c12 ** 3).matrix == ((0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    assert str(Op.rotation(Z, 4).matrix[0][0]) == '0.0'  # not -0.0 or 6.1e-17
+
+
+def _rotation_with_cosine(c):
+    s = sqrt(1 - c * c)
+    return Op(((c, -s, 0), (s, c, 0), (0, 0, 1)))
+
+
+def test_operation_map_finds_operations_across_a_grid_boundary():
+    # 0.300084635 lies on a boundary of the grid of 1e-8: the matrices round to different keys
+    below, above = _rotation_with_cosine(0.300084635 - 1e-12), _rotation_with_cosine(0.300084635 + 1e-12)
+    assert below != above
+    ops = OperationMap([(below, 'below')])
+    assert above in ops and ops[above] == 'below'
+    ops[above] = 'above'
+    assert len(ops) == 1 and ops[below] == 'above' and list(ops)[0] is below
+    assert below in OperationMap([(above, None)])
+
+
+def test_operation_map_does_not_find_other_operations():
+    ops = OperationMap((Op.rotation(Z, 7, k), k) for k in range(7))
+    assert len(ops) == 7 and [ops[op] for op in ops] == list(range(7))
+    assert ops[Op.rotation(Z, 7) ** 3] == 3
+    for other in [Op.rotation(Z, 14), Op.reflection(Z), _rotation_with_cosine(0.300084635 - 1e-12),
+                  _rotation_with_cosine(0.300084635 + 2e-8)]:
+        assert other not in ops
+        with pytest.raises(KeyError):
+            ops[other]
+    assert _rotation_with_cosine(0.300084635 + 2e-8) not in OperationMap([(_rotation_with_cosine(0.300084635), 0)])
+
+
+def test_matrix_with_nan_raises():
+    with pytest.raises(ValueError, match='not orthogonal'):
+        Op(((float('nan'), 0, 0), (0, 1, 0), (0, 0, 1)))
 
 
 def test_comparison_with_other_types():

@@ -34,6 +34,16 @@ def test_family_sweep(family, n):
         assert product == pytest.approx(pg.order if a is b else 0, abs=1e-9)
 
 
+@pytest.mark.parametrize('name, order', [('C24', 24), ('S24', 24), ('C25v', 50), ('D25', 50), ('C29h', 58),
+                                         ('D20d', 80), ('D25h', 100), ('C60', 60)])
+def test_larger_n(name, order):
+    # these could not be built: rounding errors of products made equal operations differ
+    pg = PointGroup(name)
+    assert pg.order == order == sum(pg.symop_multiplicity)
+    assert sum(irrep.dimension ** 2 for irrep in pg.elements.values()) == order
+    assert all(x == 1 for x in pg.ts.irrep)
+
+
 @pytest.mark.parametrize('family, n', FAMILIES)
 def test_products_reduce(family, n):
     pg = group(family, n)

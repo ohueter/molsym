@@ -7,9 +7,12 @@ down the axis towards the origin), improper rotations are S_n^k = σ C_n^k with 
 reflection in the plane perpendicular to the axis, and products compose like matrices:
 ``(a * b)(v) == a(b(v))``, i.e. ``b`` is applied first.
 
-Matrix entries are floats. Two operations are equal if their entries agree on a grid of
-1e-8, which absorbs rounding errors of products (``C6**6 == E``) and makes operations
-usable as set members and dictionary keys.
+Matrix entries are floats. Two operations are equal if their entries round to the same
+points of a grid of 1e-8, which absorbs rounding errors of products (``C6**6 == E``) and
+makes operations usable as set members and dictionary keys. An entry that lies on a
+boundary of the grid can end up on either side of it, so that two matrices of one operation
+differ. This is rare (about one in 10^7 entries), but a large point group has many
+entries: `OperationMap` is a mapping that finds operations in spite of it.
 
 Examples
 --------
@@ -26,11 +29,14 @@ Examples
 
 from collections import namedtuple
 from fractions import Fraction
-from math import atan2, cos, gcd, pi, sin, sqrt
+from itertools import islice, product
+from math import atan2, cos, gcd, isfinite, pi, sin, sqrt
 
 __all__ = ['SymmetryOperation']
 
 _GRID = 10**8            # resolution of equality and hashing
+_MARGIN = 0.01           # OperationMap looks on both sides of a grid boundary this close, in grid units
+_SNAP = 1e-12            # entries this close to a multiple of 1/2 are stored as that multiple
 _TOLERANCE = 1e-9        # orthogonality check and float comparisons
 _MAX_DENOMINATOR = 1000  # largest n recognised when classifying rotation angles
 
@@ -57,6 +63,19 @@ def _matmul(a, b):
 
 def _transpose(a):
     return tuple(zip(*a))
+
+
+def _snap(x):
+    """
+    x, or the multiple of 1/2 that it equals up to a rounding error, so that cos(π/2) is
+    stored as 0.0, not as 6.1e-17, and cos(π/3) as 0.5. All other values are kept as they
+    are: rounding them as well would add an error to every product, and these errors add
+    up in long products until equal operations differ.
+    """
+    if not isfinite(x):
+        return x
+    nearest = round(2 * x) / 2
+    return nearest + 0.0 if abs(x - nearest) < _SNAP else x  # + 0.0 turns -0.0 into 0.0
 
 
 def _unit_vector(v):
@@ -156,12 +175,11 @@ class SymmetryOperation(object):
     __slots__ = ('_matrix', '_key')
 
     def __init__(self, matrix):
-        # snap to 12 decimals: cos(π/2) is stored as 0.0, not 6.1e-17 (+ 0.0 turns -0.0 into 0.0)
-        rows = tuple(tuple(round(float(x), 12) + 0.0 for x in row) for row in matrix)
+        rows = tuple(tuple(_snap(float(x)) for x in row) for row in matrix)
         if len(rows) != 3 or any(len(row) != 3 for row in rows):
             raise ValueError('expected a 3x3 matrix')
-        product = _matmul(rows, _transpose(rows))
-        if any(abs(product[i][j] - _IDENTITY[i][j]) > _TOLERANCE for i in range(3) for j in range(3)):
+        gram = _matmul(rows, _transpose(rows))
+        if not all(abs(gram[i][j] - _IDENTITY[i][j]) <= _TOLERANCE for i in range(3) for j in range(3)):
             raise ValueError('matrix is not orthogonal')
         self._matrix = rows
         self._key = tuple(round(x * _GRID) for row in rows for x in row)
@@ -359,3 +377,68 @@ class SymmetryOperation(object):
             return '{}.reflection({})'.format(name, axis_text)
         constructor = 'rotation' if kind == 'C' else 'improper_rotation'
         return '{}.{}({}, {}{})'.format(name, constructor, axis_text, n, '' if k == 1 else ', {}'.format(k))
+
+
+class OperationMap(object):
+    """
+    A mapping from symmetry operations to values that finds an operation even if its
+    matrix differs from the stored one by rounding errors.
+
+    Equality and hashing of `SymmetryOperation` round the matrix entries to a grid. Two
+    matrices of one operation therefore differ if an entry is so close to a boundary of
+    the grid that their rounding errors put them on different sides of it. If an operation
+    is not found and has such entries, the grid points on both sides of them are looked
+    up, which finds every stored operation whose entries differ by less than 1e-10.
+
+    Iterating yields the stored operations in the order they were added.
+
+    Example
+    -------
+        >>> ops = OperationMap([(SymmetryOperation.rotation((0, 0, 1), 67, 20), 'C67^20')])
+        >>> c67 = SymmetryOperation.rotation((0, 0, 1), 67)
+        >>> ops[c67 ** 20], len(ops)
+        ('C67^20', 1)
+        >>> c67 in ops
+        False
+    """
+    __slots__ = ('_items',)
+
+    def __init__(self, items=()):
+        self._items = {}  # grid key -> (operation, value)
+        for operation, value in items:
+            self[operation] = value
+
+    def _find(self, operation):
+        """The key under which the operation is stored, or None."""
+        if operation._key in self._items:
+            return operation._key
+        choices = []
+        for x, nearest in zip((x * _GRID for row in operation._matrix for x in row), operation._key):
+            if abs(x - nearest) > 0.5 - _MARGIN:  # close to the boundary: try its other side, too
+                choices.append((nearest, nearest + (1 if x > nearest else -1)))
+            else:
+                choices.append((nearest,))
+        # the first key is operation._key again, which is not stored
+        return next((key for key in islice(product(*choices), 1, None) if key in self._items), None)
+
+    def __contains__(self, operation):
+        return self._find(operation) is not None
+
+    def __getitem__(self, operation):
+        key = self._find(operation)
+        if key is None:
+            raise KeyError(operation)
+        return self._items[key][1]
+
+    def __setitem__(self, operation, value):
+        key = self._find(operation)
+        if key is None:
+            self._items[operation._key] = (operation, value)
+        else:
+            self._items[key] = (self._items[key][0], value)
+
+    def __iter__(self):
+        return (operation for operation, _ in self._items.values())
+
+    def __len__(self):
+        return len(self._items)

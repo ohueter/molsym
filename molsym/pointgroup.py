@@ -41,7 +41,7 @@ from types import MappingProxyType
 import re
 
 from molsym.character_table import axis_rank, characters, has_principal_axis, is_coordinate_axis, mulliken_table
-from molsym.symmetry_operation import SymmetryOperation
+from molsym.symmetry_operation import OperationMap, SymmetryOperation
 
 __all__ = [
     'PointGroup', 'IrreducibleRepresentation', 'ConjugacyClass',
@@ -170,30 +170,31 @@ class ConjugacyClass(object):
 def _closure(generators, limit=1000):
     """All products of the generators, in the order they are first reached."""
     operations = [SymmetryOperation.identity()]
-    seen = set(operations)
+    seen = OperationMap((operation, None) for operation in operations)
     for operation in operations:  # grows while iterating: breadth-first search
         for generator in generators:
             product = generator * operation
             if product not in seen:
                 if len(seen) == limit:
                     raise ValueError('generators do not generate a finite group of order <= {}'.format(limit))
-                seen.add(product)
+                seen[product] = None
                 operations.append(product)
     return operations
 
 
 def _conjugacy_classes(operations):
     """Partition a group into classes of conjugate operations g x g^-1."""
+    position = OperationMap((operation, i) for i, operation in enumerate(operations))
     classes, assigned = [], set()
     for x in operations:
-        if x not in assigned:
+        if position[x] not in assigned:
             conjugates = []
             for g in operations:
-                y = g * x * g.inverse()
-                if y not in conjugates:
-                    conjugates.append(y)
+                i = position[g * x * g.inverse()]
+                if i not in assigned:
+                    assigned.add(i)
+                    conjugates.append(operations[i])
             classes.append(conjugates)
-            assigned.update(conjugates)
     return classes
 
 
@@ -346,7 +347,7 @@ def _class_map(subgroup, group, orientation):
     For each class of the subgroup, the index of the class of the group that contains it,
     or None if the subgroup, embedded as R h R^-1, is not a subgroup of the group.
     """
-    index = {op: i for i, c in enumerate(_generate(group)[2]) for op in c}
+    index = OperationMap((op, i) for i, c in enumerate(_generate(group)[2]) for op in c)
     if orientation is None:
         embed = lambda op: op  # noqa: E731
     else:

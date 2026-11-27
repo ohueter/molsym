@@ -23,7 +23,7 @@ axis convention of molsym: z is the principal axis, C2′ axes and σv planes co
 from cmath import exp, phase, pi
 from math import acos, isqrt, lcm
 
-from molsym.symmetry_operation import SymmetryOperation
+from molsym.symmetry_operation import OperationMap, SymmetryOperation
 
 __all__ = []
 
@@ -119,7 +119,7 @@ def characters(classes):
             The characters of each irrep, one per class, in no particular order. Integral
             characters are ints, other real ones floats, the others complex numbers.
     """
-    index = {op: i for i, c in enumerate(classes) for op in c}
+    index = OperationMap((op, i) for i, c in enumerate(classes) for op in c)
     sizes = [len(c) for c in classes]
     k, order = len(classes), sum(sizes)
     exponent = lcm(*(c.representative.order for c in classes))
@@ -161,7 +161,10 @@ def characters(classes):
     for c in classes:
         g = c.representative
         n = g.order
-        powers = [index[g ** l] for l in range(n)]
+        powers, power = [], SymmetryOperation.identity()
+        for _ in range(n):  # the classes of g^0, g^1, ..., g^(n-1)
+            powers.append(index[power])
+            power = g * power
         zeta, n_inverse = pow(root, exponent // n, p), pow(n, -1, p)
         for theta, row in zip(modular, table):
             multiplicities = [n_inverse * sum(theta[powers[l]] * pow(zeta, -m * l % n, p)
@@ -256,7 +259,7 @@ def mulliken_table(classes, irreps):
         ValueError
             If two irreps get the same symbol.
     """
-    index = {op: i for i, c in enumerate(classes) for op in c}
+    index = OperationMap((op, i) for i, c in enumerate(classes) for op in c)
     irreps = [tuple(irrep) for irrep in irreps]
     if has_principal_axis(index):
         entries = _axial_entries(index, irreps)

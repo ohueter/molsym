@@ -184,8 +184,11 @@ Cartesian coordinates:
   reflection in the plane perpendicular to the axis; S1 = σ and S2 = i.
 * `SymmetryOperation.reflection(normal)`, `.inversion()` and `.identity()`.
 * `a * b` applies `b` first: `(a * b)(v) == a(b(v))`.
-* Operations are equal if their matrix entries agree to about 1e-8, so rounding errors
-  cancel out (`C6**6 == E`) and operations can be collected in sets.
+* Operations are equal if their matrix entries round to the same points of a grid of 1e-8,
+  so rounding errors cancel out (`C6**6 == E`) and operations can be collected in sets.
+  Only an entry on a boundary of the grid (about one in 10^7) can make two matrices of one
+  operation differ; `molsym.symmetry_operation.OperationMap`, which the point groups are
+  built with, finds operations in spite of that.
 * `str()` gives the Schoenflies symbol with its axis, e.g. `C6^5(z)`, `S3^5(z)`, `σ(xz)`.
   Axes point in the direction whose first non-zero component is positive, so a rotation
   by 60° about −z is `C6^5(z)`. Improper rotations use odd powers: `S3^5`, not `S3^2`,
