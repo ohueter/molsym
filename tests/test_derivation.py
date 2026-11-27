@@ -46,7 +46,7 @@ GENERATORS = {
 SYMBOLS = {
     'C1': 'a',
     'Ci': 'ag au',
-    'Cs': 'a′ a″',
+    'Cs': 'ap app',
     'C2h': 'ag bg au bu',
     'D2': 'a b1 b2 b3',
     'C4v': 'a1 a2 b1 b2 e',
@@ -54,10 +54,10 @@ SYMBOLS = {
     'C6v': 'a1 a2 b1 b2 e1 e2',
     'D2d': 'a1 a2 b1 b2 e',
     'D3d': 'a1g a2g eg a1u a2u eu',
-    'D3h': 'a1′ a2′ e′ a1″ a2″ e″',
+    'D3h': 'a1p a2p ep a1pp a2pp epp',
     'D4d': 'a1 a2 b1 b2 e1 e2 e3',
     'D4h': 'a1g a2g b1g b2g eg a1u a2u b1u b2u eu',
-    'D5h': 'a1′ a2′ e1′ e2′ a1″ a2″ e1″ e2″',
+    'D5h': 'a1p a2p e1p e2p a1pp a2pp e1pp e2pp',
     'D6d': 'a1 a2 b1 b2 e1 e2 e3 e4 e5',
 }
 

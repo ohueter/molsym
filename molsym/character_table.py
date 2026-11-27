@@ -190,6 +190,8 @@ def mulliken_table(classes, irreps):
       is none, under the reflection in the xz plane. Subscript k for E if there are several
       E with the same g/u or ′/″: P acts on E_k as a rotation by 2πk/m, m being its order.
     * g/u: symmetric or antisymmetric under i; else ′/″: under σh, the reflection in xy.
+      Primes are spelled p and pp (a1p for A1′, a1pp for A1″), so that symbols are valid
+      Python names.
 
     The irreps are sorted by g/u (or ′/″), then by letter, then by subscript, which puts
     the totally symmetric irrep first.
@@ -239,7 +241,7 @@ def mulliken_table(classes, irreps):
         if inversion in index:
             marks, mark = ('g', 'u'), character(irrep, inversion)
         elif sigma_h in index:
-            marks, mark = ('′', '″'), character(irrep, sigma_h)
+            marks, mark = ('p', 'pp'), character(irrep, sigma_h)
         else:
             marks, mark = ('',), 1
         parity = 0 if mark > 0 else 1

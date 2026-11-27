@@ -77,7 +77,9 @@ characters under these operations:
 * Subscripts 1, 2 of A and B: symmetric or antisymmetric under C2(x) (C2′), or if there is
   none, under σ(xz) (σv). E_k, if there are several E: the principal rotation (C_n or
   S_2n) of order m acts on it as a rotation by 2πk/m.
-* g, u: symmetric or antisymmetric under i; without i, ′ and ″ under σh.
+* g, u: symmetric or antisymmetric under i; without i, ′ and ″ under σh. Primes are
+  spelled `p` and `pp` (`a1p` for A1′, `a1pp` for A1″), so that every symbol works as an
+  attribute name (`d3h.a1pp`).
 
 Their canonical order is the row order of the character table: g before u (′ before ″),
 then A, B, E, then by subscript. It starts with the totally symmetric irrep
@@ -174,6 +176,8 @@ TODO / Backlog
 
     * `IrreducibleRepresentation`:
         * Mulliken symbols for the cubic and icosahedral groups (`T`, `G`, `H`)
+        * aliases for symbols with primes, so that `d3h("a1'")` and `d3h('a1′')` give `d3h.a1p`
+          (do this last, once everything else is done)
         * lowering of symmetry when multiplied with an irrep from a different point group, if possible.
         * complex characters (e.g. C3, C4h): complex conjugate in `PointGroup.reduce`,
           and handling of separably degenerate E pairs
