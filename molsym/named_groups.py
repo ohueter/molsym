@@ -2,8 +2,9 @@
 Named classes for the most common point groups, as shorthands for `PointGroup`.
 
 ``D6h()`` is ``PointGroup('D6h')``, and ``D6h('e1g')`` is its irrep e1g. There is a class for
-C1, Cs, Ci, for n = 2 to 6 of Cn, Cnv, Cnh, Dn, Dnh and Dnd, for S4, S6, S8 and for the cubic
-and icosahedral groups. All other point groups are made with `PointGroup`.
+C1, Cs, Ci, for n = 2 to 6 of Cn, Cnv, Cnh, Dn, Dnh and Dnd, for S4, S6, S8, for the cubic
+and icosahedral groups, and `Cinfv` and `Dinfh` for the linear groups C∞v and D∞h. All other
+point groups are made with `PointGroup`.
 
 ``from molsym import *`` gives all of them except `T`, `O` and `I`, whose names are too
 short to be imported unasked: import them by name.
@@ -27,6 +28,7 @@ Examples
     a1 a2 e t1 t2
 """
 
+from molsym.linear import LinearPointGroup
 from molsym.pointgroup import PointGroup
 
 
@@ -136,6 +138,10 @@ class O(PointGroupABC): pass
 class Oh(PointGroupABC): pass
 class I(PointGroupABC): pass
 class Ih(PointGroupABC): pass
+
+# the linear point groups C∞v and D∞h
+class Cinfv(PointGroupABC, LinearPointGroup): pass
+class Dinfh(PointGroupABC, LinearPointGroup): pass
 
 
 # all named classes but T, O and I

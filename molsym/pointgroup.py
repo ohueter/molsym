@@ -536,7 +536,8 @@ class PointGroup(object):
     Parameters
     ----------
         pg : string
-            Name of the point group, case-insensitive.
+            Name of the point group, case-insensitive. The linear point groups C∞v and D∞h
+            (or Cinfv, Dinfh) give a `molsym.linear.LinearPointGroup`.
             If a complete name is given, eg. ´D2h´, then the second parameter n is ignored.
             If the name is given as ´Dnh´, the point group order n has to be specified.
         n : int, optional
@@ -560,6 +561,15 @@ class PointGroup(object):
         >>> print(d2h('b2g'))
         b2g
     """
+    _linear = False  # True for the linear point groups C∞v and D∞h, see molsym.linear
+
+    def __new__(cls, pg='C1', n=None):
+        if cls is PointGroup:
+            from molsym.linear import LinearPointGroup, is_linear  # imports this module
+            if is_linear(pg):
+                return object.__new__(LinearPointGroup)
+        return object.__new__(cls)
+
     def __init__(self, pg='C1', n=None):
         pg = pg.lower()
         if pg.isalpha():
@@ -570,7 +580,7 @@ class PointGroup(object):
             regexp_digit = r'\d+'
             match = re.search(regexp_digit, pg)
             if match is None:
-                # eg. linear groups C∞v, D∞h, or an empty name
+                # eg. an empty name
                 raise ValueError('point group {!r} is not implemented'.format(pg))
             self.n = int(match.group())
             self.pg = re.sub(regexp_digit, 'n', pg)
@@ -781,6 +791,8 @@ class PointGroup(object):
         """
         if not isinstance(group, PointGroup):
             raise TypeError('expected PointGroup, got {}'.format(type(group).__name__))
+        if group._linear:
+            return group._embed(self, _orientation_key(orientation)) is not None
         return _class_map((self.pg, self.n), (group.pg, group.n), _orientation_key(orientation)) is not None
 
     def correlation(self, subgroup, orientation=None):
@@ -844,6 +856,8 @@ class PointGroup(object):
         """
         if not isinstance(subgroup, PointGroup):
             raise TypeError('expected PointGroup, got {}'.format(type(subgroup).__name__))
+        if subgroup._linear:
+            return []
         key, group = (subgroup.pg, subgroup.n), (self.pg, self.n)
         found = {}
         for orientation in _candidate_orientations(group):
@@ -1012,7 +1026,8 @@ class IrreducibleRepresentation(object):
         """
         if not isinstance(subgroup, PointGroup):
             raise TypeError('expected PointGroup, got {}'.format(type(subgroup).__name__))
-        class_map = _class_map((subgroup.pg, subgroup.n), (self.pg.pg, self.pg.n), _orientation_key(orientation))
+        class_map = None if subgroup._linear else _class_map(
+            (subgroup.pg, subgroup.n), (self.pg.pg, self.pg.n), _orientation_key(orientation))
         if class_map is None:
             raise ValueError('{} is not a subgroup of {}{}'.format(
                 subgroup, self.pg, '' if orientation is None else ' in orientation {}'.format(orientation)))

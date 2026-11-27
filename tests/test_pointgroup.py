@@ -77,8 +77,8 @@ def test_default_is_c1():
     assert PointGroup() == C1()
 
 
-# linear groups, unknown names, junk
-@pytest.mark.parametrize('name', ['Cinfv', 'C∞v', 'D∞h', 'Kh', 'Tdh', ''])
+# unknown names, junk
+@pytest.mark.parametrize('name', ['Cinfh', 'D∞d', 'Kh', 'Tdh', ''])
 def test_unsupported_group_raises(name):
     with pytest.raises(ValueError, match='not implemented'):
         PointGroup(name)
