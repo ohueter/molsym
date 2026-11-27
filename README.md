@@ -63,6 +63,31 @@ symmetric irrep (`PointGroup.ts`). Every list returned by molsym is sorted in th
 * Irreps of different point groups cannot be combined (`NotImplementedError`);
   there is no automatic lowering of symmetry yet.
 
+**Symmetry operations** (`SymmetryOperation`) are orthogonal 3×3 matrices acting on
+Cartesian coordinates:
+* `SymmetryOperation.rotation(axis, n, k)` is C_n^k, a rotation by 2πk/n following the
+  right-hand rule (counterclockwise when looking down the axis towards the origin).
+* `SymmetryOperation.improper_rotation(axis, n, k)` is S_n^k = σ^k C_n^k, with σ the
+  reflection in the plane perpendicular to the axis; S1 = σ and S2 = i.
+* `SymmetryOperation.reflection(normal)`, `.inversion()` and `.identity()`.
+* `a * b` applies `b` first: `(a * b)(v) == a(b(v))`.
+* Operations are equal if their matrix entries agree to about 1e-8, so rounding errors
+  cancel out (`C6**6 == E`) and operations can be collected in sets.
+* `str()` gives the Schoenflies symbol with its axis, e.g. `C6^5(z)`, `S3^5(z)`, `σ(xz)`.
+  Axes point in the direction whose first non-zero component is positive, so a rotation
+  by 60° about −z is `C6^5(z)`. Improper rotations use odd powers: `S3^5`, not `S3^2`,
+  which is `C3^2`.
+
+```python
+>>> from molsym import SymmetryOperation
+>>> c4 = SymmetryOperation.rotation((0, 0, 1), 4)
+>>> c4((1, 0, 0))
+(0.0, 1.0, 0.0)
+>>> print(SymmetryOperation.reflection((0, 0, 1)) * c4)
+S4(z)
+
+```
+
 These conventions are checked by `tests/test_character_tables.py`, which derives
 characters of x, y, z, rotations and the benzene σ and π orbitals from 3×3 matrices
 of the symmetry operations and reduces them.
@@ -119,7 +144,3 @@ TODO / Backlog
         * lowering of symmetry when multiplied with an irrep from a different point group, if possible.
         * complex characters (e.g. C3, C4h): complex conjugate in `PointGroup.reduce`,
           and handling of separably degenerate E pairs
-
-    * `SymmetryOperation` class
-        * analytic implementation of symmetry operation application
-        * can then be used to generate all point groups
