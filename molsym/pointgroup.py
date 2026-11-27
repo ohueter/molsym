@@ -33,13 +33,15 @@ Examples
 """
 
 from collections.abc import Iterable
-from functools import reduce, total_ordering
+from functools import lru_cache, reduce, total_ordering
 from operator import mul
 from types import MappingProxyType
 import re
 
+from molsym.symmetry_operation import SymmetryOperation
+
 __all__ = [
-    'PointGroup', 'IrreducibleRepresentation',
+    'PointGroup', 'IrreducibleRepresentation', 'ConjugacyClass',
     'C1', 'C2v', 'D3', 'D2h', 'D6h',
 ]
 
@@ -73,6 +75,192 @@ _LOW_N_EQUIVALENTS = {
     ('cnv', 1): 'Cs', ('cnh', 1): 'Cs', ('sn', 1): 'Cs', ('sn', 2): 'Ci',
     ('dn', 1): 'C2', ('dnh', 1): 'C2v', ('dnd', 1): 'C2h',
 }
+
+
+# --- point group definitions -----------------------------------------------------------
+#
+# Each point group is defined by its generators and by the order of its classes, which is
+# the column order of its character table. Both follow G. Katzer's character tables:
+# z is the principal axis, C2' axes and σv planes contain the x axis, C2'' axes and σd
+# planes the y axis. Each class is given by its label and one of its operations, which
+# becomes the representative of the class.
+
+_E = SymmetryOperation.identity()
+_I = SymmetryOperation.inversion()
+_X, _Y, _Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+_C = SymmetryOperation.rotation
+_S = SymmetryOperation.improper_rotation
+_SIGMA = SymmetryOperation.reflection
+
+_DEFINITIONS = {
+    ('cn', 1): ((), (('E', _E),)),
+    ('cnv', 2): (
+        (_C(_Z, 2), _SIGMA(_Y)),
+        (('E', _E), ('C2', _C(_Z, 2)), ('σv', _SIGMA(_Y)), ('σd', _SIGMA(_X)))),
+    ('dn', 3): (
+        (_C(_Z, 3), _C(_X, 2)),
+        (('E', _E), ('C3', _C(_Z, 3)), ('C2′', _C(_X, 2)))),
+    ('dnh', 2): (
+        (_C(_Z, 2), _C(_X, 2), _I),
+        (('E', _E), ('C2', _C(_Z, 2)), ('C2′', _C(_X, 2)), ('C2″', _C(_Y, 2)),
+         ('i', _I), ('σh', _SIGMA(_Z)), ('σv', _SIGMA(_Y)), ('σd', _SIGMA(_X)))),
+    ('dnh', 6): (
+        (_C(_Z, 6), _C(_X, 2), _I),
+        (('E', _E), ('C6', _C(_Z, 6)), ('C3', _C(_Z, 3)), ('C2', _C(_Z, 2)),
+         ('C2′', _C(_X, 2)), ('C2″', _C(_Y, 2)), ('i', _I), ('S6', _S(_Z, 6)), ('S3', _S(_Z, 3)),
+         ('σh', _SIGMA(_Z)), ('σv', _SIGMA(_Y)), ('σd', _SIGMA(_X)))),
+}
+
+# Characters of the irreducible representations, one per class in the order defined above.
+# The totally symmetric irrep must always be the first one.
+_CHARACTER_TABLES = {
+    ('cn', 1): {
+        'a':   (1,),
+    },
+    ('cnv', 2): {
+        'a1':  (1, 1, 1, 1),
+        'a2':  (1, 1,-1,-1),
+        'b1':  (1,-1, 1,-1),
+        'b2':  (1,-1,-1, 1),
+    },
+    ('dn', 3): {
+        'a1':  (1, 1, 1),
+        'a2':  (1, 1,-1),
+        'e':   (2,-1, 0),
+    },
+    ('dnh', 2): {
+        'ag':  (1, 1, 1, 1, 1, 1, 1, 1),
+        'b1g': (1, 1,-1,-1, 1, 1,-1,-1),
+        'b2g': (1,-1,-1, 1, 1,-1, 1,-1),
+        'b3g': (1,-1, 1,-1, 1,-1,-1, 1),
+        'au':  (1, 1, 1, 1,-1,-1,-1,-1),
+        'b1u': (1, 1,-1,-1,-1,-1, 1, 1),
+        'b2u': (1,-1,-1, 1,-1, 1,-1, 1),
+        'b3u': (1,-1, 1,-1,-1, 1, 1,-1),
+    },
+    ('dnh', 6): {
+        'a1g': (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+        'a2g': (1, 1, 1, 1,-1,-1, 1, 1, 1, 1,-1,-1),
+        'b1g': (1,-1, 1,-1, 1,-1, 1, 1,-1,-1,-1, 1),
+        'b2g': (1,-1, 1,-1,-1, 1, 1, 1,-1,-1, 1,-1),
+        'e1g': (2, 1,-1,-2, 0, 0, 2,-1, 1,-2, 0, 0),
+        'e2g': (2,-1,-1, 2, 0, 0, 2,-1,-1, 2, 0, 0),
+        'a1u': (1, 1, 1, 1, 1, 1,-1,-1,-1,-1,-1,-1),
+        'a2u': (1, 1, 1, 1,-1,-1,-1,-1,-1,-1, 1, 1),
+        'b1u': (1,-1, 1,-1, 1,-1,-1,-1, 1, 1, 1,-1),
+        'b2u': (1,-1, 1,-1,-1, 1,-1,-1, 1, 1,-1, 1),
+        'e1u': (2, 1,-1,-2, 0, 0,-2, 1,-1, 2, 0, 0),
+        'e2u': (2,-1,-1, 2, 0, 0,-2, 1, 1,-2, 0, 0),
+    },
+}
+
+
+class ConjugacyClass(object):
+    """
+    A class of conjugate symmetry operations of a point group, i.e. one column of its
+    character table.
+
+    Iterating over a class yields its operations, starting with its representative.
+
+    Example
+    -------
+        >>> c3 = PointGroup('D3').classes[1]
+        >>> print(c3, len(c3), c3.representative)
+        2C3 2 C3(z)
+        >>> print(*c3)
+        C3(z) C3^2(z)
+    """
+    __slots__ = ('label', 'operations')
+
+    def __init__(self, label, operations):
+        self.label = label
+        self.operations = tuple(operations)
+
+    @property
+    def representative(self):
+        return self.operations[0]
+
+    def __len__(self):
+        return len(self.operations)
+
+    def __iter__(self):
+        return iter(self.operations)
+
+    def __contains__(self, operation):
+        return operation in self.operations
+
+    def __eq__(self, other):
+        if not isinstance(other, ConjugacyClass):
+            return NotImplemented
+        return self.label == other.label and set(self.operations) == set(other.operations)
+
+    def __hash__(self):
+        return hash((self.label, frozenset(self.operations)))
+
+    def __str__(self):
+        """Label with the number of operations, as in character table headers, eg. ´3C2′´."""
+        return '{}{}'.format(len(self) if len(self) > 1 else '', self.label)
+
+    def __repr__(self):
+        return '<{} {}: {}>'.format(type(self).__name__, self, ', '.join(map(str, self.operations)))
+
+
+def _closure(generators, limit=1000):
+    """All products of the generators, in the order they are first reached."""
+    operations = [SymmetryOperation.identity()]
+    seen = set(operations)
+    for operation in operations:  # grows while iterating: breadth-first search
+        for generator in generators:
+            product = generator * operation
+            if product not in seen:
+                if len(seen) == limit:
+                    raise ValueError('generators do not generate a finite group of order <= {}'.format(limit))
+                seen.add(product)
+                operations.append(product)
+    return operations
+
+
+def _conjugacy_classes(operations):
+    """Partition a group into classes of conjugate operations g x g^-1."""
+    classes, assigned = [], set()
+    for x in operations:
+        if x not in assigned:
+            conjugates = []
+            for g in operations:
+                y = g * x * g.inverse()
+                if y not in conjugates:
+                    conjugates.append(y)
+            classes.append(conjugates)
+            assigned.update(conjugates)
+    return classes
+
+
+def _label_classes(classes, spec):
+    """Order and label the classes as given by spec, a sequence of (label, representative)."""
+    labelled, used = [], set()
+    for label, representative in spec:
+        matches = [i for i, operations in enumerate(classes) if representative in operations]
+        if not matches:
+            raise ValueError('representative {} of class {} is not in the group'.format(representative, label))
+        index = matches[0]
+        if index in used:
+            raise ValueError('class {} is the same class as an earlier one'.format(label))
+        used.add(index)
+        others = [op for op in classes[index] if op != representative]
+        labelled.append(ConjugacyClass(label, [representative] + others))
+    if len(used) != len(classes):
+        missing = [str(c[0]) for i, c in enumerate(classes) if i not in used]
+        raise ValueError('no label for the classes of {}'.format(', '.join(missing)))
+    return tuple(labelled)
+
+
+@lru_cache(maxsize=None)
+def _generate(key):
+    """Generators, operations and classes of the point group `key` = (family, n)."""
+    generators, spec = _DEFINITIONS[key]
+    classes = _label_classes(_conjugacy_classes(_closure(generators)), spec)
+    operations = tuple(op for c in classes for op in c)
+    return tuple(generators), operations, classes
 
 
 class PointGroup(object):
@@ -120,11 +308,12 @@ class PointGroup(object):
             self.n = int(match.group())
             self.pg = re.sub(regexp_digit, 'n', pg)
         self._check_n()
-        self._set_irreps()
-        if 'elements' not in self.__dict__:
+        key = (self.pg, self.n)
+        if key not in _DEFINITIONS:
             raise ValueError('point group {} is not implemented'.format(self))
         # read-only view: the irreps define the group and must not change after construction
-        self.elements = MappingProxyType(self.elements)
+        self.elements = MappingProxyType({symbol: IrreducibleRepresentation(self, characters)
+                                          for symbol, characters in _CHARACTER_TABLES[key].items()})
         self._symbols = {irrep: symbol for symbol, irrep in self.elements.items()}
         # canonical position of each irrep in the character table, used for sorting
         self._rank = {irrep: i for i, irrep in enumerate(self.elements.values())}
@@ -252,6 +441,38 @@ class PointGroup(object):
         return self.elements[symbol]
 
     @property
+    def generators(self):
+        """Symmetry operations that generate the point group."""
+        return _generate((self.pg, self.n))[0]
+
+    @property
+    def operations(self):
+        """All symmetry operations of the point group, ordered by class."""
+        return _generate((self.pg, self.n))[1]
+
+    @property
+    def classes(self):
+        """
+        Classes of the point group in the column order of its character table.
+
+        Example
+        -------
+            >>> print(*PointGroup('D6h').classes)
+            E 2C6 2C3 C2 3C2′ 3C2″ i 2S6 2S3 σh 3σv 3σd
+        """
+        return _generate((self.pg, self.n))[2]
+
+    @property
+    def order(self):
+        """Number of symmetry operations of the point group."""
+        return len(self.operations)
+
+    @property
+    def symop_multiplicity(self):
+        """Number of symmetry operations in each class, in character table order."""
+        return tuple(len(c) for c in self.classes)
+
+    @property
     def ts(self):
         """Returns the totally symmetric irreducible representation of the point group."""
         return next(iter(self.elements.values()))
@@ -317,74 +538,6 @@ class PointGroup(object):
             raise ValueError('{} is not a point group of its own, use {}'.format(self, equivalent))
         if self.n < minimum:
             raise ValueError('{} is not a valid point group, n must be at least {}'.format(self, minimum))
-
-    def _set_irreps(self):
-        """Sets the irreducible representations of the point group."""
-        # the totally symmetric irrep must always be the first element of elements
-        if self.pg == 'cn':
-            if self.n == 1:
-                # C1
-                a = IrreducibleRepresentation(self, (1,))
-                self.elements = {'a': a}
-                # besser: dimensions?
-                self.symop_multiplicity = (1,)
-                self.order = 1
-
-        if self.pg == 'cnv':
-            if self.n == 2:
-                # C2v
-                a1 = IrreducibleRepresentation(self, (1, 1, 1, 1))
-                a2 = IrreducibleRepresentation(self, (1, 1,-1,-1))
-                b1 = IrreducibleRepresentation(self, (1,-1, 1,-1))
-                b2 = IrreducibleRepresentation(self, (1,-1,-1, 1))
-                self.elements = {'a1': a1, 'a2': a2, 'b1': b1, 'b2': b2}
-                self.symop_multiplicity = (1, 1, 1, 1)
-                self.order = 4
-
-        if self.pg == 'dn':
-            if self.n == 3:
-                # D3
-                a1 = IrreducibleRepresentation(self, (1, 1, 1))
-                a2 = IrreducibleRepresentation(self, (1, 1,-1))
-                e =  IrreducibleRepresentation(self, (2,-1, 0))
-                self.elements = {'a1': a1, 'a2': a2, 'e': e}
-                self.symop_multiplicity = (1, 2, 3)
-                self.order = 6
-
-        if self.pg == 'dnh':
-            if self.n == 2:
-                # D2h
-                ag =  IrreducibleRepresentation(self, (1, 1, 1, 1, 1, 1, 1, 1))
-                b1g = IrreducibleRepresentation(self, (1, 1,-1,-1, 1, 1,-1,-1))
-                b2g = IrreducibleRepresentation(self, (1,-1,-1, 1, 1,-1, 1,-1))
-                b3g = IrreducibleRepresentation(self, (1,-1, 1,-1, 1,-1,-1, 1))
-                au =  IrreducibleRepresentation(self, (1, 1, 1, 1,-1,-1,-1,-1))
-                b1u = IrreducibleRepresentation(self, (1, 1,-1,-1,-1,-1, 1, 1))
-                b2u = IrreducibleRepresentation(self, (1,-1,-1, 1,-1, 1,-1, 1))
-                b3u = IrreducibleRepresentation(self, (1,-1, 1,-1,-1, 1, 1,-1))
-                self.elements = {'ag': ag, 'b1g': b1g, 'b2g': b2g, 'b3g': b3g,
-                                 'au': au, 'b1u': b1u, 'b2u': b2u, 'b3u': b3u}
-                self.symop_multiplicity = (1, 1, 1, 1, 1, 1, 1, 1)
-                self.order = 8
-
-            if self.n == 6:
-                # D6h
-                a1g = IrreducibleRepresentation(self, (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1))
-                a2g = IrreducibleRepresentation(self, (1, 1, 1, 1,-1,-1, 1, 1, 1, 1,-1,-1))
-                b1g = IrreducibleRepresentation(self, (1,-1, 1,-1, 1,-1, 1, 1,-1,-1,-1, 1))
-                b2g = IrreducibleRepresentation(self, (1,-1, 1,-1,-1, 1, 1, 1,-1,-1, 1,-1))
-                e1g = IrreducibleRepresentation(self, (2, 1,-1,-2, 0, 0, 2,-1, 1,-2, 0, 0))
-                e2g = IrreducibleRepresentation(self, (2,-1,-1, 2, 0, 0, 2,-1,-1, 2, 0, 0))
-                a1u = IrreducibleRepresentation(self, (1, 1, 1, 1, 1, 1,-1,-1,-1,-1,-1,-1))
-                a2u = IrreducibleRepresentation(self, (1, 1, 1, 1,-1,-1,-1,-1,-1,-1, 1, 1))
-                b1u = IrreducibleRepresentation(self, (1,-1, 1,-1, 1,-1,-1,-1, 1, 1, 1,-1))
-                b2u = IrreducibleRepresentation(self, (1,-1, 1,-1,-1, 1,-1,-1, 1, 1,-1, 1))
-                e1u = IrreducibleRepresentation(self, (2, 1,-1,-2, 0, 0,-2, 1,-1, 2, 0, 0))
-                e2u = IrreducibleRepresentation(self, (2,-1,-1, 2, 0, 0,-2, 1, 1,-2, 0, 0))
-                self.elements = {'a1g': a1g, 'a2g': a2g, 'b1g': b1g, 'b2g': b2g, 'e1g': e1g, 'e2g': e2g,
-                                 'a1u': a1u, 'a2u': a2u, 'b1u': b1u, 'b2u': b2u, 'e1u': e1u, 'e2u': e2u}
-                self.symop_multiplicity = (1, 2, 2, 1, 3, 3, 1, 2, 2, 1, 3, 3)
-                self.order = 24
 
 
 @total_ordering

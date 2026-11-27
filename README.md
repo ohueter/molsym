@@ -7,7 +7,8 @@ This package is under development. Names and functionality are likely to change.
 Currently supported point groups:
 C1, C2v, D3, D2h, D6h.
 
-Additional point groups can be easily added in `pointgroup.py`.
+Additional point groups can be added in `pointgroup.py`: their generators and class order
+go into `_DEFINITIONS`, their character table into `_CHARACTER_TABLES`.
 Only point groups with real characters are supported for now.
 
 Installation and tests
@@ -29,7 +30,8 @@ the same irreps, characters, column order and axis conventions.
 **Axes**: z is the principal axis. C2′ axes and σv planes contain the x axis,
 C2″ axes and σd planes contain the y axis.
 
-**Columns** (one per class of symmetry operations, in this order):
+**Columns** (one per class of symmetry operations, in this order, as given by
+`[str(c) for c in pg.classes]`):
 
 | Group | Classes |
 |-------|---------|
@@ -42,6 +44,22 @@ C2″ axes and σd planes contain the y axis.
 Some references order the improper classes differently, e.g. D6h as … i, 2S3, 2S6, σh, 3σd, 3σv.
 Characters taken from such a table must be reordered before they are passed to
 `PointGroup.reduce()` or `IrreducibleRepresentation()`.
+
+**Groups** are generated from their generators (`PointGroup.generators`, following Katzer,
+e.g. C6, C2′ and i for D6h). `PointGroup.operations` holds all symmetry operations, and
+`PointGroup.classes` their classes of conjugate operations in column order. Each
+`ConjugacyClass` has a `label` and a `representative`, the operation listed above
+(e.g. C2(x) for 3C2′), and contains its operations:
+
+```python
+>>> from molsym import PointGroup
+>>> d6h = PointGroup('D6h')
+>>> print(*d6h.classes)
+E 2C6 2C3 C2 3C2′ 3C2″ i 2S6 2S3 σh 3σv 3σd
+>>> print(*d6h.classes[7])
+S6(z) S6^5(z)
+
+```
 
 **Characters** are tuples of integers, one per column. `PointGroup.symop_multiplicity`
 holds the number of operations in each class, `PointGroup.order` the group order.
@@ -134,7 +152,8 @@ a1g b1g b2g e1g e1g e1g e2u
 TODO / Backlog
 --------------
     * `PointGroup`:
-        * generate irreps and character table from the generating symmetry operations
+        * derive the irreps and character tables from the generated classes
+          (instead of `_CHARACTER_TABLES`)
 
     * `IrreducibleRepresentation`:
         * implement correct Mulliken symbols:

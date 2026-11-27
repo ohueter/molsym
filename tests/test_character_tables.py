@@ -99,6 +99,16 @@ def test_class_representatives_are_orthogonal_matrices():
 
 
 @pytest.mark.parametrize('name', GROUPS)
+def test_generated_classes_contain_the_representatives(name):
+    """Column k of the generated group contains the operation used for column k here."""
+    from molsym import SymmetryOperation
+    classes = PointGroup(name).classes
+    assert len(classes) == len(CLASSES[name])
+    for k, (label, matrix) in enumerate(CLASSES[name]):
+        assert SymmetryOperation(matrix) in classes[k], (name, label)
+
+
+@pytest.mark.parametrize('name', GROUPS)
 def test_class_sizes_match_class_labels(name):
     sizes = tuple(int(label[0]) if label[0].isdigit() else 1 for label, _ in CLASSES[name])
     assert PointGroup(name).symop_multiplicity == sizes
