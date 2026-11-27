@@ -314,6 +314,17 @@ def _generate(key):
     return generators, operations, classes, mulliken_table(classes, characters(classes))
 
 
+_PRIMES = (('″', 'pp'), ('"', 'pp'), ('′', 'p'), ("'", 'p'))  # '' becomes pp, too
+
+
+def _normalize(symbol):
+    """Lowercase Mulliken symbol with primes spelled p and pp, eg. "A1''" -> 'a1pp'."""
+    symbol = symbol.lower()
+    for prime, spelling in _PRIMES:
+        symbol = symbol.replace(prime, spelling)
+    return symbol
+
+
 class PointGroup(object):
     """
     Representation of a molecular symmetry point group.
@@ -424,7 +435,7 @@ class PointGroup(object):
         if elements is None or symbol.startswith('_'):
             raise AttributeError('{!r} object has no attribute {!r}'.format(type(self).__name__, symbol))
         try:
-            return elements[symbol.lower()]
+            return elements[_normalize(symbol)]
         except KeyError:
             raise AttributeError('character "{}" does not exist in point group {}'.format(symbol, self)) from None
 
@@ -454,7 +465,7 @@ class PointGroup(object):
             b1g
         """
         try:
-            return self.irrep(symbol.lower())
+            return self.irrep(symbol)
         except KeyError:
             raise AttributeError('character "{}" does not exist in point group {}'.format(symbol, self)) from None
 
@@ -484,13 +495,26 @@ class PointGroup(object):
         Parameters
         ----------
             symbol : str
-                The Mulliken symbol of the irreducible representation to be returned.
+                The Mulliken symbol of the irreducible representation to be returned,
+                case-insensitive. Primes may be given as p and pp, as ′ and ″, or as ' and
+                '' (or "), eg. 'a1pp', 'A1″' or "a1''".
 
         Returns
         -------
             IrreducibleRepresentation
+
+        Raises
+        ------
+            KeyError
+                If the Mulliken symbol does not exist in the point group.
+
+        Example
+        -------
+            >>> d3h = PointGroup('D3h')
+            >>> d3h.irrep("A1''") is d3h('a1″') is d3h.a1pp
+            True
         """
-        return self.elements[symbol]
+        return self.elements[_normalize(symbol)]
 
     @property
     def generators(self):

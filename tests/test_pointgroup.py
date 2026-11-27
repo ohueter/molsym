@@ -429,3 +429,23 @@ def test_public_api():
     assert set(molsym.__all__) == {'PointGroup', 'IrreducibleRepresentation', 'SymmetryOperation', 'ConjugacyClass',
                                    'C1', 'C2v', 'D3', 'D2h', 'D6h'}
     assert not hasattr(molsym, 'flatten')  # helpers stay private
+
+
+@pytest.mark.parametrize('symbol, expected', [
+    ("a1'", 'a1p'), ('a1′', 'a1p'), ("A1''", 'a1pp'), ('a1"', 'a1pp'), ('A1″', 'a1pp'),
+    ("e''", 'epp'), ('E″', 'epp'), ('A1P', 'a1p'),
+])
+def test_primes_in_symbols(symbol, expected):
+    d3h = PointGroup('D3h')
+    assert d3h(symbol) is d3h.irrep(symbol) is getattr(d3h, symbol) is d3h(expected)
+
+
+def test_primes_in_complex_pairs():
+    c3h = PointGroup('C3h')
+    assert c3h("e''a") is c3h('e″a') is c3h.eppa
+    assert c3h("E'B") is c3h.epb
+
+
+def test_unknown_symbol_with_primes_raises():
+    with pytest.raises(AttributeError, match='does not exist in point group D3h'):
+        PointGroup('D3h')("a1'''")

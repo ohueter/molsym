@@ -112,7 +112,8 @@ characters under these operations:
   one-dimensional (`dimension == 1`), and `ea * ea` is `eb` in C3.
 * g, u: symmetric or antisymmetric under i; without i, ′ and ″ under σh. Primes are
   spelled `p` and `pp` (`a1p` for A1′, `a1pp` for A1″), so that every symbol works as an
-  attribute name (`d3h.a1pp`).
+  attribute name (`d3h.a1pp`). Lookup by call also accepts primes: `d3h("a1''")`,
+  `d3h('A1″')` and `d3h('a1pp')` are the same irrep.
 
 In the cubic and icosahedral groups, the letters are A, E, T, G and H for dimensions 1
 to 5 (E also for the complex pair `ea`, `eb` of T and Th). If there are two irreps of the
@@ -211,6 +212,4 @@ a1g b1g b2g e1g e1g e1g e2u
 TODO / Backlog
 --------------
     * `IrreducibleRepresentation`:
-        * aliases for symbols with primes, so that `d3h("a1'")` and `d3h('a1′')` give `d3h.a1p`
-          (do this last, once everything else is done)
         * lowering of symmetry when multiplied with an irrep from a different point group, if possible.
