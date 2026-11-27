@@ -151,11 +151,28 @@ then A, B, E, T, G, H, then by subscript, then `a` before `b`. It starts with th
 >>> oh, d3d = PointGroup('Oh'), PointGroup('D3d')
 >>> print(*oh.t2g.lower(PointGroup('D4h')))
 b2g eg
->>> print(*oh.t2g.lower(d3d, orientation=((1, 1, 1), (1, -1, 0))))
+>>> print(*oh.t2g.lower(d3d, orientation=((1, 1, 1), (1, 0, -1))))
 a1g eg
 >>> d6h, c2v = PointGroup('D6h'), PointGroup('C2v')
 >>> print(*d6h.b1u.lower(c2v), *d6h.b1u.lower(c2v, orientation=((0, 0, 1), (0, 1, 0))))
 b1 b2
+
+```
+
+* `G.orientations(H)` finds them: it lists one orientation for each different correlation
+  table, the standard orientation first if H fits in it. Orientations that give the same
+  table are listed once. C2v, for example, fits in Oh with its C2 along a C4 axis and σ(xz)
+  in a σh or a σd plane, or with its C2 along a C2′ axis and σ(xz) in a σh or a σd plane:
+
+```python
+>>> oh.orientations(d3d)
+[((1, 1, 1), (1, 0, -1))]
+>>> for orientation in oh.orientations(c2v):
+...     print(*orientation, ':', *oh.eg.lower(c2v, orientation))
+(0, 0, 1) (1, 0, 0) : a1 a1
+(0, 0, 1) (1, 1, 0) : a1 a2
+(1, 0, 1) (0, 1, 0) : a1 b2
+(1, 0, 1) (1, 0, -1) : a1 b1
 
 ```
 
@@ -231,8 +248,3 @@ a1g a2g e2g
 a1g b1g b2g e1g e1g e1g e2u
 
 ```
-
-TODO / Backlog
---------------
-    * `PointGroup`:
-        * find all inequivalent orientations of a subgroup automatically

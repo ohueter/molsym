@@ -357,6 +357,43 @@ def _class_map(subgroup, group, orientation):
     return tuple(index[embed(c.representative)] for c in _generate(subgroup)[2])
 
 
+def _cross(a, b):
+    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+
+
+def _readable(vector):
+    """The direction of `vector`, scaled to integers if possible, eg. (1, 1, 1), else to a smallest component of 1."""
+    scale = min(abs(c) for c in vector if abs(c) > 1e-9)
+    vector = [c / scale for c in vector]
+    return tuple(int(round(c)) if abs(c - round(c)) < 1e-9 else round(c, 12) for c in vector)
+
+
+def _readability(orientation):
+    """Sort key that puts small integer vectors first, z_to close to z and x_to close to x."""
+    z, x = orientation
+    return tuple((any(type(c) is float for c in v), sum(map(abs, v))) + tuple(-v[i] for i in order)
+                 for v, order in ((z, (2, 0, 1)), (x, (0, 1, 2))))
+
+
+def _candidate_orientations(group):
+    """
+    Orientations (z_to, x_to) that include every embedding of every subgroup, standard one first:
+    z goes to an axis of an operation of the group, and x either to an axis perpendicular to it,
+    or into the plane of a reflection that contains z_to, or, if there is none, anywhere.
+    """
+    axes = dict.fromkeys(op.describe().axis for op in _generate(group)[1])
+    axes.pop(None, None)
+    directions = [tuple(s * c for c in axis) for axis in axes for s in (1, -1)]
+    candidates = []
+    for z in directions:
+        perpendicular = [a for a in directions if abs(sum(c * d for c, d in zip(z, a))) < 1e-9]
+        if not perpendicular:  # x is free; any perpendicular will do
+            perpendicular = [_cross(z, (0, 0, 1)) if abs(z[2]) < 1 - 1e-9 else (1, 0, 0)]
+        candidates.extend((_readable(z), _readable(x)) for a in perpendicular for x in (a, _cross(z, a)))
+    candidates.sort(key=_readability)
+    return dict.fromkeys([((0, 0, 1), (1, 0, 0))] + candidates)
+
+
 def _common_subgroup(groups):
     """The group of those given that is a subgroup of all others in standard orientation."""
     for group in groups:
@@ -665,6 +702,51 @@ class PointGroup(object):
             a1g a1p; a2g a2p; b1g a1pp; b2g a2pp; e1g epp; e2g ep; a1u a1pp; a2u a2pp; b1u a1p; b2u a2p; e1u ep; e2u epp; 
         """
         return {irrep: irrep.lower(subgroup, orientation) for irrep in self.elements.values()}
+
+    def orientations(self, subgroup):
+        """
+        Orientations of a subgroup in this point group, one for each different correlation table.
+
+        A subgroup can often be placed in several ways, eg. C2v in D6h with its C2 along the
+        principal axis or along a C2′ or C2″ axis, and its σ(xz) in either of two planes. Each
+        orientation that gives a correlation table of its own is listed, with the standard
+        orientation first if the subgroup fits in it. Orientations that give the same table are
+        listed once, even if they are not equivalent by a symmetry operation of this group.
+
+        Parameters
+        ----------
+            subgroup : PointGroup
+
+        Returns
+        -------
+            list of (z_to, x_to)
+                Orientations as in `is_subgroup_of`, to pass to `lower` or `correlation`.
+                Empty if the subgroup fits in no orientation.
+
+        Example
+        -------
+            >>> PointGroup('Oh').orientations(PointGroup('D3d'))
+            [((1, 1, 1), (1, 0, -1))]
+            >>> for orientation in PointGroup('Oh').orientations(PointGroup('C2v')):
+            ...     print(*orientation)
+            (0, 0, 1) (1, 0, 0)
+            (0, 0, 1) (1, 1, 0)
+            (1, 0, 1) (0, 1, 0)
+            (1, 0, 1) (1, 0, -1)
+
+        C2v has its C2 along a C4 axis and its σ(xz) in a σh or a σd plane of Oh, or its C2
+        along a C2′ axis and its σ(xz) in the σh or in the σd plane that contains it.
+        """
+        if not isinstance(subgroup, PointGroup):
+            raise TypeError('expected PointGroup, got {}'.format(type(subgroup).__name__))
+        key, group = (subgroup.pg, subgroup.n), (self.pg, self.n)
+        found = {}
+        for orientation in _candidate_orientations(group):
+            # different class maps give different tables, as the characters tell the classes apart
+            class_map = _class_map(key, group, _orientation_key(orientation))
+            if class_map is not None:
+                found.setdefault(class_map, orientation)
+        return list(found.values())
 
     def reduce(self, characters):
         """

@@ -160,3 +160,93 @@ def test_lists_of_several_groups_lower_to_the_smallest():
 def test_products_with_empty_lists():
     d3 = PointGroup('D3')
     assert d3.e * [] == [] and [] * d3.e == []
+
+
+# --- orientations -------------------------------------------------------------------
+
+def physical_lowering_holds(group, subgroup, orientation):
+    in_group, in_subgroup = functions(group), functions(subgroup)
+    return all(sorted(x for irrep in group.reduce(characters) for x in irrep.lower(subgroup, orientation))
+               == subgroup.reduce(in_subgroup[name]) for name, characters in in_group.items())
+
+
+def table(group, subgroup, orientation):
+    return tuple(tuple(lowered) for lowered in group.correlation(subgroup, orientation).values())
+
+
+@pytest.mark.parametrize('pair', PAIRS, ids=ident)
+def test_orientations_include_every_known_one(pair):
+    group, subgroup, orientation = PointGroup(pair[0]), PointGroup(pair[1]), pair[2]
+    tables = [table(group, subgroup, o) for o in group.orientations(subgroup)]
+    assert table(group, subgroup, orientation) in tables
+
+
+@pytest.mark.parametrize('names', sorted({pair[:2] for pair in PAIRS}), ids='>'.join)
+def test_orientations_are_valid_and_give_different_tables(names):
+    group, subgroup = PointGroup(names[0]), PointGroup(names[1])
+    orientations = group.orientations(subgroup)
+    for orientation in orientations:
+        assert subgroup.is_subgroup_of(group, orientation)
+        assert physical_lowering_holds(group, subgroup, orientation), orientation
+    tables = [table(group, subgroup, o) for o in orientations]
+    assert len(set(tables)) == len(tables)
+    if subgroup.is_subgroup_of(group):
+        assert orientations[0] == ((0, 0, 1), (1, 0, 0))
+
+
+@pytest.mark.parametrize('group, subgroup, count', [
+    ('D2h', 'C2v', 6),  # C2 along x, y or z, and σ(xz) in either plane containing it
+    ('D6h', 'C2v', 6),  # C2 along z, C2′ or C2″; σ(xz) in either plane: σv or σd, σh or σv, σh or σd
+    ('Oh', 'C2v', 4),   # C2 along C4 with σ(xz) in σh or σd; C2 along C2′ with σ(xz) in σh or σd
+    ('Td', 'C2v', 1),   # C2 along S4; S4 swaps the two σd
+    ('Ih', 'C2v', 1),   # all C2 and all σ of Ih are in one class each
+    ('C6h', 'C3', 2),   # z or -z: C3 or C3² of C6h, which are in different classes
+    ('Oh', 'D4h', 2),   # C2′ of D4h along C4 or C2′ of Oh: swaps b1g and b2g
+    ('Oh', 'D3d', 1), ('Ih', 'D5d', 1), ('D6h', 'D3h', 2), ('D6h', 'C3v', 2),
+])
+def test_number_of_orientations(group, subgroup, count):
+    assert len(PointGroup(group).orientations(PointGroup(subgroup))) == count
+
+
+def test_orientations_of_subgroups_that_do_not_fit_in_the_standard_orientation():
+    assert PointGroup('Oh').orientations(PointGroup('D3d')) == [((1, 1, 1), (1, 0, -1))]
+    assert PointGroup('C3v').orientations(PointGroup('Cs')) == [((0, 1, 0), (1, 0, 0))]
+    assert PointGroup('Ih').orientations(PointGroup('D5d')) == [((0, 1, round(PHI, 12)), (1, 0, 0))]
+
+
+def test_orientations_of_z_and_minus_z_swap_complex_pairs():
+    c6h, c3 = PointGroup('C6h'), PointGroup('C3')
+    up, down = c6h.orientations(c3)
+    assert down == ((0, 0, -1), (1, 0, 0))
+    assert c6h.e1ga.lower(c3, up) == [c3.ea] and c6h.e1ga.lower(c3, down) == [c3.eb]
+
+
+def test_orientations_of_groups_without_axes():
+    assert PointGroup('C1').orientations(PointGroup('C1')) == [((0, 0, 1), (1, 0, 0))]
+    assert PointGroup('Ci').orientations(PointGroup('Ci')) == [((0, 0, 1), (1, 0, 0))]
+    assert PointGroup('Oh').orientations(PointGroup('Ci')) == [((0, 0, 1), (1, 0, 0))]
+    assert PointGroup('C3v').orientations(PointGroup('C3')) == [((0, 0, 1), (1, 0, 0))]
+
+
+def test_orientations_of_a_group_that_is_no_subgroup():
+    assert PointGroup('D6h').orientations(PointGroup('C4v')) == []
+    assert PointGroup('C3v').orientations(PointGroup('C2')) == []
+    assert PointGroup('Td').orientations(PointGroup('Oh')) == []
+
+
+def test_orientations_need_a_point_group():
+    with pytest.raises(TypeError, match='expected PointGroup, got str'):
+        PointGroup('Oh').orientations('D3d')
+
+
+@pytest.mark.parametrize('names', [('Oh', 'D4h', 'C2v'), ('Oh', 'D3d', 'C2h'), ('D6h', 'D3h', 'C2v'),
+                                   ('Ih', 'D5d', 'C2v'), ('D6h', 'D2h', 'C2v'), ('Oh', 'D4h', 'C4v')], ids='>'.join)
+def test_orientations_are_complete_for_chains_of_subgroups(names):
+    """Embedding H in K in G is an embedding of H in G, so its table must be among those listed."""
+    group, middle, subgroup = map(PointGroup, names)
+    tables = {table(group, subgroup, o) for o in group.orientations(subgroup)}
+    for outer in group.orientations(middle):
+        for inner in middle.orientations(subgroup):
+            composed = tuple(tuple(sorted(x for y in irrep.lower(middle, outer) for x in y.lower(subgroup, inner)))
+                             for irrep in group.elements.values())
+            assert composed in tables, (outer, inner)
