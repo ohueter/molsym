@@ -3,10 +3,7 @@ Molecular symmetry point group and irreducible representation objects.
 
 Examples
 --------
-    >>> d2h = D2h()
-    >>> print(repr(d2h))
-    D2h()
-
+    >>> d2h = PointGroup('D2h')
     >>> print(d2h.b2g * d2h.b1u)
     b3u
 
@@ -14,10 +11,7 @@ Examples
     ag
 
     >>> print(repr(d2h.b1g))
-    IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1))
-
-    >>> print(D2h('b2g') * D2h('b1u'))
-    b3u
+    IrreducibleRepresentation(pg=PointGroup(pg="dnh", n=2), irrep=(1, 1, -1, -1, 1, 1, -1, -1))
 
     >>> d6h = PointGroup('D6h')
     >>> print(repr(d6h))
@@ -44,10 +38,7 @@ from molsym.character_table import character, characters, has_principal_axis, mo
 from molsym.exact import Axial, Polyhedral, as_polyhedral, axis_rank, is_coordinate_axis, unit_vector
 from molsym.symmetry_operation import OperationMap, SymmetryOperation
 
-__all__ = [
-    'PointGroup', 'IrreducibleRepresentation', 'ConjugacyClass',
-    'C1', 'C2v', 'D3', 'D2h', 'D6h',
-]
+__all__ = ['PointGroup', 'IrreducibleRepresentation', 'ConjugacyClass']
 
 
 def flatten(items):
@@ -1164,63 +1155,3 @@ class IrreducibleRepresentation(object):
 
     def __iter__(self):
         yield self
-
-class PointGroupABC(PointGroup):
-    """
-    Abstract base class for the named point group classes.
-
-    The named point group classes inherit from this class and provide an abbreviation
-    to the PointGroup() class, eg. C2v() as a shorthand for PointGroup('C2v'). The desired
-    point group is determined by the __name__ attribute of the inheriting class.
-
-    This class also implements in its constructor the functionality of the named point
-    group classes to directly return an irreducible representation when called with
-    a Mulliken symbol that represents an element of the point group.
-
-    Parameters
-    ----------
-        mulliken_symbol : str, optional
-            Mulliken symbol of the IrreducibleRepresentation that is to be returned.
-
-    Returns
-    -------
-        PointGroup
-            If mulliken_symbol is None.
-        IrreducibleRepresentation
-            If a Mulliken symbol of the specified point group is passed.
-
-    Examples
-    --------
-        >>> D2h() == PointGroup('D2h')
-        True
-        >>> print(D2h('b3g'))
-        b3g
-        >>> print(repr(D2h('b3g')))
-        IrreducibleRepresentation(pg=D2h(), irrep=(1, -1, 1, -1, 1, -1, -1, 1))
-    """
-    def __new__(cls, mulliken_symbol=None):
-        pgobj = super().__new__(cls)
-        super().__init__(pgobj, pg=cls.__name__)
-        if mulliken_symbol:
-            # get the IrreducibleRepresentation of ´mulliken_symbol´
-            return getattr(pgobj, mulliken_symbol)
-        else:
-            return pgobj
-
-    def __init__(self):
-        # initializiation is already done in __new__(), but called by interpreter anyway
-        pass
-
-    def __repr__(self):
-        return '{}()'.format(self.__class__.__name__)
-
-    def __reduce__(self):
-        return (self.__class__, ())
-
-
-# Shorthands to the PointGroup object via named point group classes
-class C1(PointGroupABC): pass
-class C2v(PointGroupABC): pass
-class D3(PointGroupABC): pass
-class D2h(PointGroupABC): pass
-class D6h(PointGroupABC): pass

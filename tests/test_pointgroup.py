@@ -445,8 +445,9 @@ def test_irrep_constructed_by_hand_is_recognized():
 
 
 def test_public_api():
-    assert set(molsym.__all__) == {'PointGroup', 'IrreducibleRepresentation', 'SymmetryOperation', 'ConjugacyClass',
-                                   'C1', 'C2v', 'D3', 'D2h', 'D6h'}
+    assert set(molsym.__all__) == {'PointGroup', 'IrreducibleRepresentation', 'SymmetryOperation',
+                                   'ConjugacyClass'} | set(molsym.named_groups.__all__)
+    assert {'C1', 'C2v', 'D3', 'D2h', 'D6h', 'Td', 'Oh'} <= set(molsym.named_groups.__all__)
     assert not hasattr(molsym, 'flatten')  # helpers stay private
 
 
