@@ -176,10 +176,40 @@ _X, _Y, _Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 _C = SymmetryOperation.rotation
 _S = SymmetryOperation.improper_rotation
 
+# axes in the order in which they are preferred for the representatives of cubic groups,
+# as SymmetryOperation.describe() gives them: the coordinate axes, the C3 axis (1, 1, 1)
+# and the C5 axis (0, 1, φ) of the generators
+_PREFERRED_AXES = [_C(axis, 3).describe().axis for axis in (_Z, _X, _Y, (1, 1, 1), (0, 1, (1 + 5 ** 0.5) / 2))]
+_COORDINATE_AXES = _PREFERRED_AXES[:3]
+
+
+def has_principal_axis(operations):
+    """False for cubic and icosahedral groups: they have rotations of order > 2 not about z."""
+    for op in operations:
+        kind, axis, n, _ = op.describe()
+        if kind == 'C' and n > 2 and axis != _Z:
+            return False
+    return True
+
+
+def axis_rank(axis):
+    """Position of an axis in the order z, x, y, (1, 1, 1), (0, 1, φ), then all others."""
+    return _PREFERRED_AXES.index(axis) if axis in _PREFERRED_AXES else len(_PREFERRED_AXES)
+
+
+def is_coordinate_axis(axis):
+    return axis in _COORDINATE_AXES
+
+
+_LETTERS = {1: 'a', 2: 'e', 3: 't', 4: 'g', 5: 'h'}
+_LETTER_ORDER = 'abetgh'
+
 
 def mulliken_table(classes, irreps):
     """
-    Name the irreps of an axial point group by their Mulliken symbols and sort them.
+    Name the irreps of a point group by their Mulliken symbols and sort them.
+
+    Axial point groups (with principal axis z):
 
     * The letter is A or B for one-dimensional irreps, symmetric or antisymmetric under
       the principal operation P, and E for two-dimensional ones and for the pairs of complex
@@ -196,8 +226,19 @@ def mulliken_table(classes, irreps):
       Primes are spelled p and pp (a1p for A1′, a1pp for A1″), so that symbols are valid
       Python names.
 
-    The irreps are sorted by g/u (or ′/″), then by letter, then by subscript, then a before
-    b, which puts the totally symmetric irrep first.
+    Cubic and icosahedral point groups:
+
+    * The letter is A, E, T, G or H for dimension 1 to 5, and E also for the pair of complex
+      conjugate irreps in T and Th, which ends in a and b like in axial groups.
+    * The principal operation P is the proper rotation of highest order, or the improper
+      one if it has higher order and the group does not contain i: C3 about (1, 1, 1) in T
+      and Th, C4 about z in O and Oh, S4 about z in Td, C5 in I and Ih.
+    * Subscripts 1, 2 if there are two irreps of the same letter and g/u: 1 for the larger
+      character under P (eg. T1 and T2 in O, χ(C4) = 1 and -1).
+    * g/u: symmetric or antisymmetric under i.
+
+    The irreps are sorted by g/u (or ′/″), then by letter in the order A, B, E, T, G, H,
+    then by subscript, then a before b, which puts the totally symmetric irrep first.
 
     Parameters
     ----------
@@ -212,22 +253,63 @@ def mulliken_table(classes, irreps):
 
     Raises
     ------
-        NotImplementedError
-            For groups without principal axis z (cubic groups).
         ValueError
             If two irreps get the same symbol.
     """
     index = {op: i for i, c in enumerate(classes) for op in c}
     irreps = [tuple(irrep) for irrep in irreps]
-    for op in index:
-        description = op.describe()
-        if description.kind == 'C' and description.n > 2 and description.axis != _Z:
-            raise NotImplementedError('Mulliken symbols for groups without principal axis are not implemented')
+    if has_principal_axis(index):
+        entries = _axial_entries(index, irreps)
+    else:
+        entries = _cubic_entries(index, irreps)
+    entries.sort(key=lambda e: (e[0], _LETTER_ORDER.index(e[1])) + tuple(e[2:4]))
+    table = tuple((letter + (str(subscript) if subscript else '') + mark + component, irrep)
+                  for parity, letter, subscript, component, mark, irrep in entries)
+    symbols = [symbol for symbol, _ in table]
+    if len(set(symbols)) != len(symbols):
+        raise ValueError('irreps with the same Mulliken symbol: {}'.format(', '.join(symbols)))
+    return table
 
+
+def _parity(index, irrep):
+    """Index (0 or 1) and mark of an irrep under i, else under σh, else ('', 0)."""
+    for op, marks in ((SymmetryOperation.inversion(), ('g', 'u')), (SymmetryOperation.reflection(_Z), ('p', 'pp'))):
+        if op in index:
+            parity = 0 if irrep[index[op]] > 0 else 1
+            return parity, marks[parity]
+    return 0, ''
+
+
+def _cubic_entries(index, irreps):
+    """[parity, letter, subscript, component, mark, irrep] of the irreps of a cubic group."""
+    inversion = SymmetryOperation.inversion() in index
+
+    def key(op):
+        kind, axis, n, k = op.describe()
+        return (-op.order, axis_rank(axis), k, axis)
+    principal = min((op for op in index if op.describe().kind in 'CS' and (op.is_proper or not inversion)), key=key)
+    entries = []
+    for irrep in irreps:
+        value = irrep[index[principal]]
+        parity, mark = _parity(index, irrep)
+        if isinstance(value, complex):
+            entries.append([parity, 'e', 0, 'a' if value.imag > 0 else 'b', mark, irrep])
+        else:
+            entries.append([parity, _LETTERS[irrep[0]], 0, '', mark, irrep])
+    for parity, letter in {(e[0], e[1]) for e in entries if not e[3]}:
+        same = [e for e in entries if (e[0], e[1]) == (parity, letter)]
+        if len(same) > 1:
+            for subscript, entry in enumerate(sorted(same, key=lambda e: -e[5][index[principal]]), 1):
+                entry[2] = subscript
+    return entries
+
+
+def _axial_entries(index, irreps):
+    """[parity, letter, subscript, component, mark, irrep] of the irreps of an axial group."""
     def character(irrep, op):
         return irrep[index[op]]
 
-    inversion, sigma_h = SymmetryOperation.inversion(), SymmetryOperation.reflection(_Z)
+    inversion = SymmetryOperation.inversion()
     n = max(m for m in range(1, len(index) + 1) if _C(_Z, m) in index)
     principal = _C(_Z, n) if n > 1 else None
     if inversion not in index and _S(_Z, 2 * n) in index:  # σh and S_2n would give C_2n
@@ -239,13 +321,7 @@ def mulliken_table(classes, irreps):
     entries = []
     for irrep in irreps:
         dimension = irrep[0]
-        if inversion in index:
-            marks, mark = ('g', 'u'), character(irrep, inversion)
-        elif sigma_h in index:
-            marks, mark = ('p', 'pp'), character(irrep, sigma_h)
-        else:
-            marks, mark = ('',), 1
-        parity = 0 if mark > 0 else 1
+        parity, mark = _parity(index, irrep)
         component = ''
         if any(isinstance(x, complex) for x in irrep):
             letter, value = 'e', character(irrep, principal)
@@ -262,17 +338,11 @@ def mulliken_table(classes, irreps):
         else:
             letter = 'a' if principal is None or character(irrep, principal) > 0 else 'b'
             subscript = 0 if secondary is None else (1 if character(irrep, secondary) > 0 else 2)
-        entries.append([parity, letter, subscript, component, marks[parity], irrep])
+        entries.append([parity, letter, subscript, component, mark, irrep])
 
     # a single E (or E pair) with its g/u or ′/″ gets no subscript
     single = [parity for parity in (0, 1) if len({e[2] for e in entries if e[:2] == [parity, 'e']}) == 1]
     for entry in entries:
         if entry[1] == 'e' and entry[0] in single:
             entry[2] = 0
-    entries.sort(key=lambda e: e[:4])
-    table = tuple((letter + (str(subscript) if subscript else '') + mark + component, irrep)
-                  for parity, letter, subscript, component, mark, irrep in entries)
-    symbols = [symbol for symbol, _ in table]
-    if len(set(symbols)) != len(symbols):
-        raise ValueError('irreps with the same Mulliken symbol: {}'.format(', '.join(symbols)))
-    return table
+    return entries

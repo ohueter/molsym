@@ -62,6 +62,10 @@ SYMBOLS = {
     'D4h': 'a1g a2g b1g b2g eg a1u a2u b1u b2u eu',
     'D5h': 'a1p a2p e1p e2p a1pp a2pp e1pp e2pp',
     'D6d': 'a1 a2 b1 b2 e1 e2 e3 e4 e5',
+    'T': 'a ea eb t',
+    'Td': 'a1 a2 e t1 t2',
+    'O': 'a1 a2 e t1 t2',
+    'Ih': 'ag t1g t2g gg hg au t1u t2u gu hu',
 }
 
 
@@ -159,12 +163,6 @@ def test_b_symbols_of_d2d_follow_s4():
         if symbol.startswith('b'):
             assert column(classes, irrep, S(Z, 4)) == -1
             assert column(classes, irrep, C(Z, 2)) == 1
-
-
-@pytest.mark.parametrize('name', ['T', 'Td', 'O', 'Ih'])
-def test_mulliken_symbols_for_cubic_groups_are_not_implemented(name):
-    with pytest.raises(NotImplementedError, match='principal axis'):
-        mulliken_table(*table_of(name))
 
 
 def test_duplicate_symbols_raise():

@@ -40,7 +40,7 @@ from operator import mul
 from types import MappingProxyType
 import re
 
-from molsym.character_table import characters, mulliken_table
+from molsym.character_table import axis_rank, characters, has_principal_axis, is_coordinate_axis, mulliken_table
 from molsym.symmetry_operation import SymmetryOperation
 
 __all__ = [
@@ -85,7 +85,9 @@ _LOW_N_EQUIVALENTS = {
 # Each point group is defined by its generators. Its classes, their labels and order (the
 # columns of the character table), its irreps and their Mulliken symbols are derived from
 # them. The axes follow G. Katzer's character tables: z is the principal axis, C2' axes and
-# σv planes contain the x axis.
+# σv planes contain the x axis. Cubic groups have C2, C4 or S4 axes along x, y and z and a
+# C3 axis along (1, 1, 1); icosahedral groups also have C2 axes along x, y and z, and a C5
+# axis along (0, 1, φ), φ being the golden ratio.
 
 _E = SymmetryOperation.identity()
 _I = SymmetryOperation.inversion()
@@ -93,6 +95,7 @@ _X, _Y, _Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 _C = SymmetryOperation.rotation
 _S = SymmetryOperation.improper_rotation
 _SIGMA = SymmetryOperation.reflection
+_DIAGONAL, _FIVEFOLD = (1, 1, 1), (0, 1, (1 + 5 ** 0.5) / 2)
 
 _GENERATORS = {
     'cn': lambda n: [_C(_Z, n)],
@@ -104,6 +107,13 @@ _GENERATORS = {
     'sn': lambda n: [_S(_Z, n)],
     'cs': lambda n: [_SIGMA(_Z)],
     'ci': lambda n: [_I],
+    't': lambda n: [_C(_Z, 2), _C(_DIAGONAL, 3)],
+    'td': lambda n: [_S(_Z, 4), _C(_DIAGONAL, 3)],
+    'th': lambda n: [_C(_Z, 2), _C(_DIAGONAL, 3), _I],
+    'o': lambda n: [_C(_Z, 4), _C(_DIAGONAL, 3)],
+    'oh': lambda n: [_C(_Z, 4), _C(_DIAGONAL, 3), _I],
+    'i': lambda n: [_C(_Z, 2), _C(_DIAGONAL, 3), _C(_FIVEFOLD, 5)],
+    'ih': lambda n: [_C(_Z, 2), _C(_DIAGONAL, 3), _C(_FIVEFOLD, 5), _I],
 }
 
 
@@ -235,16 +245,56 @@ def _class_label(operation):
     return 'σv' if contains_x else 'σd'
 
 
+def _cubic_representative_key(operation):
+    """
+    Representatives of the classes of cubic groups: about z, x, y, (1, 1, 1) first, then
+    lowest power, then axes with larger components first, eg. (0, 1, φ) before (0, 1, -φ).
+    """
+    _, axis, _, k = operation.describe()
+    return (axis_rank(axis), k, tuple(-x for x in axis or ()))
+
+
+def _cubic_sort_key(operation):
+    """
+    Column order of cubic and icosahedral groups: proper before improper operations;
+    within each, E (or i) first, then by decreasing n and increasing power k of C_n^k or
+    S_n^k (σ = S1), then operations about the coordinate axes first.
+    """
+    kind, axis, n, k = operation.describe()
+    return (not operation.is_proper, kind not in 'Ei', -n, k, axis_rank(axis))
+
+
+def _cubic_class_label(operation):
+    """
+    Label of a class of a cubic group: E, i, C_n^k, S_n^k; C2 and σh for axes and plane
+    normals along x, y, z, C2′ and σd for the others.
+    """
+    kind, axis, n, k = operation.describe()
+    if kind in 'Ei':
+        return kind
+    if kind == 'σ':
+        return 'σh' if is_coordinate_axis(axis) else 'σd'
+    if kind == 'C' and n == 2 and not is_coordinate_axis(axis):
+        return 'C2′'
+    power = str(k).translate(_SUPERSCRIPTS) if k > 1 else ''
+    return '{}{}{}'.format(kind, n, power)
+
+
 def _label_classes(classes):
     """
     Label the classes and put them in column order. The representative of each class is
     its first operation in column order, eg. C5² rather than C5³, and decides its position.
+    Cubic and icosahedral groups, which have no principal axis, follow their own rule.
     """
+    if has_principal_axis(op for c in classes for op in c):
+        representative_key, sort_key, label = _sort_key, _sort_key, _class_label
+    else:
+        representative_key, sort_key, label = _cubic_representative_key, _cubic_sort_key, _cubic_class_label
     labelled = []
     for operations in classes:
-        operations = sorted(operations, key=_sort_key)
-        labelled.append(ConjugacyClass(_class_label(operations[0]), operations))
-    labelled.sort(key=lambda c: _sort_key(c.representative))
+        operations = sorted(operations, key=representative_key)
+        labelled.append(ConjugacyClass(label(operations[0]), operations))
+    labelled.sort(key=lambda c: sort_key(c.representative))
     labels = [c.label for c in labelled]
     if len(set(labels)) != len(labels):
         raise ValueError('classes with the same label: {}'.format(', '.join(labels)))

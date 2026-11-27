@@ -4,9 +4,10 @@ Molecular symmetry point group and irreducible representation objects supporting
 
 This package is under development. Names and functionality are likely to change.
 
-Currently supported point groups: C1, Cs, Ci, and Cn, Cnv, Cnh, Dn, Dnh, Dnd, Sn for any n
-(eg. `PointGroup('D5h')` or `PointGroup('Dnh', n=5)`); the named classes `C1`, `C2v`, `D3`,
-`D2h` and `D6h` are shorthands. The cubic and icosahedral groups are not supported yet.
+Currently supported point groups: C1, Cs, Ci, Cn, Cnv, Cnh, Dn, Dnh, Dnd and Sn for any n
+(eg. `PointGroup('D5h')` or `PointGroup('Dnh', n=5)`), and the cubic and icosahedral groups
+T, Td, Th, O, Oh, I and Ih. The named classes `C1`, `C2v`, `D3`, `D2h` and `D6h` are
+shorthands. Linear groups (C∞v, D∞h) are not supported.
 
 A point group is defined in `pointgroup.py` by its generators only (`_GENERATORS`); its
 classes, their order, its irreps, characters and Mulliken symbols are all derived from them.
@@ -31,7 +32,9 @@ D6h they reproduce the tables of
 axis conventions molsym uses.
 
 **Axes**: z is the principal axis. C2′ axes and σv planes contain the x axis; the other
-C2 axes perpendicular to z are C2″, the other planes containing z are σd.
+C2 axes perpendicular to z are C2″, the other planes containing z are σd. Cubic groups have
+their C2, C4 or S4 axes along x, y and z and a C3 axis along (1, 1, 1); icosahedral groups
+have C2 axes along x, y and z, C3 along (1, 1, 1) and C5 along (0, 1, φ), φ = (1 + √5)/2.
 
 **Columns** (one per class of symmetry operations, as given by `[str(c) for c in pg.classes]`)
 follow one rule: proper before improper operations; within each, E (or i) first, then the
@@ -49,13 +52,26 @@ those perpendicular to z, along x first. Examples:
 | D5h   | E, 2C5, 2C5², 5C2′, 2S5, 2S5³, σh, 5σv |
 | D4d   | E, 2C4, C2, 4C2′, 2S8, 2S8³, 4σd |
 
+Cubic and icosahedral groups have no principal axis and follow their own rule: proper
+before improper operations; within each, E (or i) first, then by decreasing n and increasing
+power k of C_n^k and S_n^k (σ = S1), operations about x, y, z first. C2 and σh are about or
+perpendicular to x, y and z, C2′ and σd the others:
+
+| Group | Classes |
+|-------|---------|
+| Td    | E, 8C3, 3C2, 6S4, 6σd |
+| Oh    | E, 6C4, 8C3, 3C2, 6C2′, i, 8S6, 6S4, 3σh, 6σd |
+| Ih    | E, 12C5, 12C5², 20C3, 15C2, i, 12S10, 12S10³, 20S6, 15σh |
+
 Other references order the columns differently: Katzer for example has D3h as E, 2C3, 3C2′,
 σh, 2S3, 3σv and D4d as E, 2S8, 2C4, 2S8³, C2, 4C2′, 4σd, others D6h as … i, 2S3, 2S6, σh,
 3σd, 3σv. Characters taken from such a table must be reordered before they are passed to
 `PointGroup.reduce()` or `IrreducibleRepresentation()`.
 
 **Groups** are generated from their generators (`PointGroup.generators`): C_n(z), plus
-σ(xz) for Cnv, σh for Cnh, C2(x) for Dn, C2(x) and σh for Dnh; S_2n(z) and C2(x) for Dnd.
+σ(xz) for Cnv, σh for Cnh, C2(x) for Dn, C2(x) and σh for Dnh; S_2n(z) and C2(x) for Dnd;
+C2(z) and C3(1, 1, 1) for T, S4(z) and C3 for Td, C4(z) and C3 for O, C2(z), C3 and
+C5(0, 1, φ) for I, and i in addition for Th, Oh and Ih.
 `PointGroup.operations` holds all symmetry operations, and `PointGroup.classes` their
 classes of conjugate operations in column order. Each `ConjugacyClass` has a `label` and a
 `representative`, its first operation in column order, preferring axes and planes along x
@@ -98,8 +114,15 @@ characters under these operations:
   spelled `p` and `pp` (`a1p` for A1′, `a1pp` for A1″), so that every symbol works as an
   attribute name (`d3h.a1pp`).
 
+In the cubic and icosahedral groups, the letters are A, E, T, G and H for dimensions 1
+to 5 (E also for the complex pair `ea`, `eb` of T and Th). If there are two irreps of the
+same letter and g/u, subscript 1 goes to the one with the larger character under the
+principal operation P, the proper rotation of highest order (C3, C4 or C5), or S4 in Td:
+T1 and T2 in O have χ(C4) = 1 and −1. This gives eg. `t1u` for x, y, z in Oh and `t2` in Td;
+in Ih the four- and five-dimensional irreps are `gg`, `gu`, `hg` and `hu`.
+
 Their canonical order is the row order of the character table: g before u (′ before ″),
-then A, B, E, then by subscript, then `a` before `b`. It starts with the totally symmetric irrep
+then A, B, E, T, G, H, then by subscript, then `a` before `b`. It starts with the totally symmetric irrep
 (`PointGroup.ts`). Every list returned by molsym is sorted in this order.
 
 **Operations**:
@@ -140,8 +163,8 @@ S4(z)
 These conventions are checked by `tests/test_character_tables.py`, which compares the
 derived tables with Katzer's, derives characters of x, y, z, rotations and the benzene σ
 and π orbitals from 3×3 matrices of the symmetry operations and reduces them.
-`tests/test_derivation.py` checks the derivation also for groups molsym does not define
-yet, from Ci to Ih.
+`tests/test_derivation.py` checks the derivation directly from generators, from Ci to Ih,
+and `tests/test_cubic.py` the irreps of x, y, z, rotations and d orbitals in the cubic groups.
 
 Resources used for creating this package:
 * J.M. Hollas, "Symmetry in Molecules," Chapman&Hall, London (1972)
@@ -187,10 +210,6 @@ a1g b1g b2g e1g e1g e1g e2u
 
 TODO / Backlog
 --------------
-    * `PointGroup`:
-        * cubic and icosahedral point groups (T, Td, Th, O, Oh, I, Ih): their characters are
-          derived correctly already, generators and Mulliken symbols (`T`, `G`, `H`) are missing
-
     * `IrreducibleRepresentation`:
         * aliases for symbols with primes, so that `d3h("a1'")` and `d3h('a1′')` give `d3h.a1p`
           (do this last, once everything else is done)

@@ -77,8 +77,8 @@ def test_default_is_c1():
     assert PointGroup() == C1()
 
 
-# cubic groups, linear groups, junk
-@pytest.mark.parametrize('name', ['T', 'Td', 'Oh', 'Ih', 'Cinfv', 'C∞v', 'D∞h', ''])
+# linear groups, unknown names, junk
+@pytest.mark.parametrize('name', ['Cinfv', 'C∞v', 'D∞h', 'Kh', 'Tdh', ''])
 def test_unsupported_group_raises(name):
     with pytest.raises(ValueError, match='not implemented'):
         PointGroup(name)
@@ -124,7 +124,8 @@ def test_non_integer_n_raises(n):
         PointGroup('Dnh', n=n)
 
 
-@pytest.mark.parametrize('name', ['Cs', 'Ci', 'C2', 'C3', 'C2h', 'C5h', 'S4', 'S6', 'D2', 'C4v', 'D2d', 'D3h', 'D5h', 'D12h'])
+@pytest.mark.parametrize('name', ['Cs', 'Ci', 'C2', 'C3', 'C2h', 'C5h', 'S4', 'S6', 'D2', 'C4v', 'D2d', 'D3h', 'D5h', 'D12h',
+                                  'T', 'Td', 'Th', 'O', 'Oh', 'I', 'Ih'])
 def test_groups_of_any_family_and_n(name):
     assert str(PointGroup(name)) == name
 
