@@ -124,9 +124,13 @@ def test_products_preserve_dimension(name):
 
 
 @pytest.mark.parametrize('name', GROUPS)
-def test_degenerate_flag_matches_dimension(name):
-    for irrep in PointGroup(name).elements.values():
-        assert irrep.degenerate == (irrep.irrep[0] > 1)
+def test_dimension_is_character_of_identity(name):
+    pg = PointGroup(name)
+    for irrep in pg.elements.values():
+        assert irrep.dimension == irrep.irrep[0]
+        assert irrep.degenerate == (irrep.dimension > 1)
+    # sum of squared dimensions equals the group order
+    assert sum(irrep.dimension ** 2 for irrep in pg.elements.values()) == pg.order
 
 
 # --- basis functions ---------------------------------------------------------------

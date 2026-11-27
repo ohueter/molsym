@@ -35,7 +35,7 @@ def test_square_is_totally_symmetric():
 
 def test_irrep_repr():
     assert repr(D2h().b1g) == \
-        'IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1), degenerate=False)'
+        'IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1))'
 
 
 def test_named_group_returns_irrep():
@@ -78,8 +78,54 @@ def test_default_is_c1():
 
 
 # known families with an n that has no table yet, unknown families, linear groups, junk
-@pytest.mark.parametrize('name', ['C2', 'C3', 'C3v', 'D2', 'D4', 'D3h', 'Td', 'Dnh', 'C∞v', 'D∞h', ''])
+@pytest.mark.parametrize('name', ['C2', 'C3', 'C3v', 'D2', 'D4', 'D3h', 'Td', 'Cinfv', 'C∞v', 'D∞h', ''])
 def test_unsupported_group_raises(name):
+    with pytest.raises(ValueError, match='not implemented'):
+        PointGroup(name)
+
+
+@pytest.mark.parametrize('name, equivalent', [
+    ('C1v', 'Cs'), ('C1h', 'Cs'), ('S1', 'Cs'), ('S2', 'Ci'),
+    ('D1', 'C2'), ('D1h', 'C2v'), ('D1d', 'C2h'), ('S3', 'C3h'), ('S5', 'C5h'),
+])
+def test_low_n_names_point_to_equivalent_group(name, equivalent):
+    with pytest.raises(ValueError, match='{} is not a point group of its own, use {}$'.format(name, equivalent)):
+        PointGroup(name)
+
+
+@pytest.mark.parametrize('name, minimum', [
+    ('C0', 1), ('C0v', 2), ('C0h', 2), ('D0', 2), ('D0h', 2), ('D0d', 2), ('S0', 4),
+])
+def test_n_below_minimum_raises(name, minimum):
+    with pytest.raises(ValueError, match='n must be at least {}'.format(minimum)):
+        PointGroup(name)
+
+
+@pytest.mark.parametrize('name', ['Cn', 'Cnv', 'Dnh', 'Sn'])
+def test_family_name_without_n_raises(name):
+    with pytest.raises(TypeError, match='n must be given for the point group family {}$'.format(name)):
+        PointGroup(name)
+
+
+def test_n_is_ignored_for_specific_names():
+    assert PointGroup('D6h', n=2) == D6h()
+
+
+def test_family_name_with_invalid_n():
+    with pytest.raises(ValueError, match='D1h is not a point group of its own'):
+        PointGroup('Dnh', n=1)
+    with pytest.raises(ValueError, match='at least 2'):
+        PointGroup('Dnh', n=-3)
+
+
+@pytest.mark.parametrize('n', ['6', 6.0, True])
+def test_non_integer_n_raises(n):
+    with pytest.raises(TypeError, match='n must be an integer'):
+        PointGroup('Dnh', n=n)
+
+
+@pytest.mark.parametrize('name', ['S4', 'S6', 'D2d', 'C2h', 'C4v'])
+def test_valid_but_unimplemented_groups_say_so(name):
     with pytest.raises(ValueError, match='not implemented'):
         PointGroup(name)
 
@@ -159,7 +205,12 @@ def test_irrep_and_symbol_lookup():
 
 def test_irrep_repr_of_degenerate():
     assert repr(PointGroup('D3').e) == \
-        'IrreducibleRepresentation(pg=PointGroup(pg="dn", n=3), irrep=(2, -1, 0), degenerate=True)'
+        'IrreducibleRepresentation(pg=PointGroup(pg="dn", n=3), irrep=(2, -1, 0))'
+
+
+def test_repr_round_trips():
+    for irrep in D6h().elements.values():
+        assert eval(repr(irrep), vars(molsym)) == irrep
 
 
 # --- reduction -----------------------------------------------------------------------
@@ -324,11 +375,33 @@ def test_result_types():
     assert isinstance(d6h.a1g * [d6h.a1g], list)
 
 
-def test_degenerate_flag_of_products():
+def test_dimension_and_degeneracy_of_products():
     d6h = D6h()
+    assert (d6h.b1g * d6h.b2u).dimension == 1
     assert (d6h.b1g * d6h.b2u).degenerate is False
+    assert (d6h.e1g * d6h.b2u).dimension == 2
     assert (d6h.e1g * d6h.b2u).degenerate is True
     assert (d6h.b2u * d6h.e1g).degenerate is True
+
+
+def test_products_return_canonical_irreps():
+    d6h = D6h()
+    assert d6h.b1g * d6h.b2u is d6h.a2u
+    assert d6h.e1g * d6h.b2u is d6h.e2u
+
+
+def test_degenerate_cannot_be_passed_or_set():
+    with pytest.raises(TypeError):
+        IrreducibleRepresentation(D3(), (2, -1, 0), degenerate=True)
+    with pytest.raises(AttributeError):
+        D3().e.degenerate = False
+
+
+def test_characters_are_stored_as_tuple():
+    irrep = IrreducibleRepresentation(D3(), [2, -1, 0])
+    assert irrep.irrep == (2, -1, 0)
+    assert irrep == D3().e
+    assert hash(irrep) == hash(D3().e)
 
 
 def test_single_irrep_behaves_like_a_one_element_collection():

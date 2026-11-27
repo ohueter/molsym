@@ -14,7 +14,7 @@ Examples
     ag
 
     >>> print(repr(d2h.b1g))
-    IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1), degenerate=False)
+    IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1))
 
     >>> print(D2h('b2g') * D2h('b1u'))
     b3u
@@ -66,6 +66,15 @@ def flatten(items):
             yield x
 
 
+# Smallest n for which a point group family gives a group of its own, and the names of
+# the groups that the family produces below that bound (or for odd n, in case of Sn).
+_FAMILY_MIN_N = {'cn': 1, 'cnv': 2, 'cnh': 2, 'dn': 2, 'dnh': 2, 'dnd': 2, 'sn': 4}
+_LOW_N_EQUIVALENTS = {
+    ('cnv', 1): 'Cs', ('cnh', 1): 'Cs', ('sn', 1): 'Cs', ('sn', 2): 'Ci',
+    ('dn', 1): 'C2', ('dnh', 1): 'C2v', ('dnd', 1): 'C2h',
+}
+
+
 class PointGroup(object):
     """
     Representation of a molecular symmetry point group.
@@ -76,13 +85,17 @@ class PointGroup(object):
             Name of the point group, case-insensitive.
             If a complete name is given, eg. ´D2h´, then the second parameter n is ignored.
             If the name is given as ´Dnh´, the point group order n has to be specified.
-        n : int
-            Order of the highest-order symmetry operation.
+        n : int, optional
+            Order of the highest-order symmetry operation. Required for family names
+            such as ´Dnh´, ignored otherwise.
 
     Raises
     ------
         ValueError
-            If the point group is unknown or not (yet) implemented.
+            If the point group is unknown or not (yet) implemented, or if n is out of range
+            for the point group family (eg. C1v, which is Cs, or S3, which is C3h).
+        TypeError
+            If n is missing or not an integer for a family name such as ´Dnh´.
 
     Examples
     --------
@@ -92,7 +105,7 @@ class PointGroup(object):
         >>> print(d2h('b2g'))
         b2g
     """
-    def __init__(self, pg='C1', n=1):
+    def __init__(self, pg='C1', n=None):
         pg = pg.lower()
         if pg.isalpha():
             self.pg = pg
@@ -106,6 +119,7 @@ class PointGroup(object):
                 raise ValueError('point group {!r} is not implemented'.format(pg))
             self.n = int(match.group())
             self.pg = re.sub(regexp_digit, 'n', pg)
+        self._check_n()
         self._set_irreps()
         if 'elements' not in self.__dict__:
             raise ValueError('point group {} is not implemented'.format(self))
@@ -118,7 +132,7 @@ class PointGroup(object):
     def __str__(self):
         """Name of the point group."""
         pg_str = self.pg.title()
-        return pg_str.replace('n', str(self.n))
+        return pg_str if self.n is None else pg_str.replace('n', str(self.n))
 
     def __repr__(self):
         """Complete string representation of the point group."""
@@ -287,6 +301,23 @@ class PointGroup(object):
             result.extend([irrep] * multiplicity)
         return result
 
+    def _check_n(self):
+        """Reject values of n that do not give a valid point group of the family."""
+        minimum = _FAMILY_MIN_N.get(self.pg)
+        if minimum is None:
+            return  # not a family with variable n; unknown names are reported later
+        if self.n is None:
+            raise TypeError('n must be given for the point group family {}'.format(self))
+        if not isinstance(self.n, int) or isinstance(self.n, bool):
+            raise TypeError('n must be an integer, got {!r}'.format(self.n))
+        equivalent = _LOW_N_EQUIVALENTS.get((self.pg, self.n))
+        if self.pg == 'sn' and self.n >= 3 and self.n % 2:
+            equivalent = 'C{}h'.format(self.n)
+        if equivalent:
+            raise ValueError('{} is not a point group of its own, use {}'.format(self, equivalent))
+        if self.n < minimum:
+            raise ValueError('{} is not a valid point group, n must be at least {}'.format(self, minimum))
+
     def _set_irreps(self):
         """Sets the irreducible representations of the point group."""
         # the totally symmetric irrep must always be the first element of elements
@@ -315,7 +346,7 @@ class PointGroup(object):
                 # D3
                 a1 = IrreducibleRepresentation(self, (1, 1, 1))
                 a2 = IrreducibleRepresentation(self, (1, 1,-1))
-                e =  IrreducibleRepresentation(self, (2,-1, 0), degenerate=True)
+                e =  IrreducibleRepresentation(self, (2,-1, 0))
                 self.elements = {'a1': a1, 'a2': a2, 'e': e}
                 self.symop_multiplicity = (1, 2, 3)
                 self.order = 6
@@ -342,14 +373,14 @@ class PointGroup(object):
                 a2g = IrreducibleRepresentation(self, (1, 1, 1, 1,-1,-1, 1, 1, 1, 1,-1,-1))
                 b1g = IrreducibleRepresentation(self, (1,-1, 1,-1, 1,-1, 1, 1,-1,-1,-1, 1))
                 b2g = IrreducibleRepresentation(self, (1,-1, 1,-1,-1, 1, 1, 1,-1,-1, 1,-1))
-                e1g = IrreducibleRepresentation(self, (2, 1,-1,-2, 0, 0, 2,-1, 1,-2, 0, 0), degenerate=True)
-                e2g = IrreducibleRepresentation(self, (2,-1,-1, 2, 0, 0, 2,-1,-1, 2, 0, 0), degenerate=True)
+                e1g = IrreducibleRepresentation(self, (2, 1,-1,-2, 0, 0, 2,-1, 1,-2, 0, 0))
+                e2g = IrreducibleRepresentation(self, (2,-1,-1, 2, 0, 0, 2,-1,-1, 2, 0, 0))
                 a1u = IrreducibleRepresentation(self, (1, 1, 1, 1, 1, 1,-1,-1,-1,-1,-1,-1))
                 a2u = IrreducibleRepresentation(self, (1, 1, 1, 1,-1,-1,-1,-1,-1,-1, 1, 1))
                 b1u = IrreducibleRepresentation(self, (1,-1, 1,-1, 1,-1,-1,-1, 1, 1, 1,-1))
                 b2u = IrreducibleRepresentation(self, (1,-1, 1,-1,-1, 1,-1,-1, 1, 1,-1, 1))
-                e1u = IrreducibleRepresentation(self, (2, 1,-1,-2, 0, 0,-2, 1,-1, 2, 0, 0), degenerate=True)
-                e2u = IrreducibleRepresentation(self, (2,-1,-1, 2, 0, 0,-2, 1, 1,-2, 0, 0), degenerate=True)
+                e1u = IrreducibleRepresentation(self, (2, 1,-1,-2, 0, 0,-2, 1,-1, 2, 0, 0))
+                e2u = IrreducibleRepresentation(self, (2,-1,-1, 2, 0, 0,-2, 1, 1,-2, 0, 0))
                 self.elements = {'a1g': a1g, 'a2g': a2g, 'b1g': b1g, 'b2g': b2g, 'e1g': e1g, 'e2g': e2g,
                                  'a1u': a1u, 'a2u': a2u, 'b1u': b1u, 'b2u': b2u, 'e1u': e1u, 'e2u': e2u}
                 self.symop_multiplicity = (1, 2, 2, 1, 3, 3, 1, 2, 2, 1, 3, 3)
@@ -361,7 +392,8 @@ class IrreducibleRepresentation(object):
     """
     Representation of an irreducible representation in a molecular symmetry point group.
 
-    If two degenerate irreducible representations are multiplied, a list of irrep's is returned.
+    The dimension of an irrep is its character under the identity E. If two degenerate
+    irreducible representations are multiplied, a list of irrep's is returned.
     This class implements all dunder functions of an Iterable, so that the result of any multiplication
     can be treated as an Iterable without further checking for the number of yielded irrep's.
 
@@ -370,20 +402,29 @@ class IrreducibleRepresentation(object):
         pg : PointGroup
             Point group this irreducible representation is an element of.
         irrep : tuple of int
-            Characters of the irreducible representation.
-        degenerate: bool
-            True if the irreducible representation is degenerate, else false.
+            Characters of the irreducible representation, one per class of the point group.
 
     Examples
     --------
         >>> d6h = PointGroup('D6h')
         >>> b2g = IrreducibleRepresentation(d6h, (1,-1, 1,-1,-1, 1, 1, 1,-1,-1, 1,-1))
-        >>> e1g = IrreducibleRepresentation(d6h, (2, 1,-1,-2, 0, 0, 2,-1, 1,-2, 0, 0), degenerate=True)
+        >>> e1g = IrreducibleRepresentation(d6h, (2, 1,-1,-2, 0, 0, 2,-1, 1,-2, 0, 0))
+        >>> e1g.dimension, e1g.degenerate
+        (2, True)
     """
-    def __init__(self, pg, irrep, degenerate=False):
+    def __init__(self, pg, irrep):
         self.pg = pg
-        self.irrep = irrep
-        self.degenerate = degenerate
+        self.irrep = tuple(irrep)
+
+    @property
+    def dimension(self):
+        """Dimension of the irreducible representation, i.e. its character under E."""
+        return self.irrep[0]
+
+    @property
+    def degenerate(self):
+        """True if the irreducible representation is more than one-dimensional."""
+        return self.dimension > 1
 
     def _irrep_product(self, other):
         """Product of two irreducible representations from the same point group."""
@@ -425,12 +466,9 @@ class IrreducibleRepresentation(object):
         """
         if isinstance(other, IrreducibleRepresentation):
             self._check_same_group(other)
-            product = self._irrep_product(other)
-            if self.degenerate and other.degenerate:
-                # The product of two degenerate irrep's is a reducible representation
-                return self.pg.reduce(product)
-            else:
-                return IrreducibleRepresentation(pg=self.pg, irrep=product, degenerate=(self.degenerate or other.degenerate))
+            # The product is in general reducible (always, if both factors are degenerate)
+            irreps = self.pg.reduce(self._irrep_product(other))
+            return irreps[0] if len(irreps) == 1 else irreps
         elif isinstance(other, list):
             # besser: self * list_product(other) = self * reduce(mul, other)
             # was der konvention entspricht, dass in a x (b x c) die klammer zuerst ausgerechnet wird
@@ -491,7 +529,7 @@ class IrreducibleRepresentation(object):
         return self.pg.symbol(self)
 
     def __repr__(self):
-        return '{}(pg={!r}, irrep={}, degenerate={})'.format(self.__class__.__name__, self.pg, self.irrep, self.degenerate)
+        return '{}(pg={!r}, irrep={})'.format(self.__class__.__name__, self.pg, self.irrep)
 
     def __hash__(self):
         return hash((self.pg, self.irrep))
@@ -548,7 +586,7 @@ class PointGroupABC(PointGroup):
         >>> print(D2h('b3g'))
         b3g
         >>> print(repr(D2h('b3g')))
-        IrreducibleRepresentation(pg=D2h(), irrep=(1, -1, 1, -1, 1, -1, -1, 1), degenerate=False)
+        IrreducibleRepresentation(pg=D2h(), irrep=(1, -1, 1, -1, 1, -1, -1, 1))
     """
     def __new__(cls, mulliken_symbol=None):
         pgobj = super().__new__(cls)

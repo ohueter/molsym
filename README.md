@@ -45,6 +45,8 @@ Characters taken from such a table must be reordered before they are passed to
 
 **Characters** are tuples of integers, one per column. `PointGroup.symop_multiplicity`
 holds the number of operations in each class, `PointGroup.order` the group order.
+The dimension of an irrep is its character under E (`IrreducibleRepresentation.dimension`);
+`IrreducibleRepresentation.degenerate` is true for dimensions above one.
 
 **Irreps** are named by lowercase Mulliken symbols (`a1g`, `e2u`, …); lookup by attribute
 (`d6h.e1g`), call (`d6h('e1g')`) or named class (`D6h('e1g')`) is case-insensitive.
@@ -85,7 +87,7 @@ b3u
 ag
 
 >>> print(repr(d2h.b1g))
-IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1), degenerate=False)
+IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1))
 
 >>> print(D2h('b2g') * D2h('b1u'))
 b3u
@@ -107,18 +109,9 @@ a1g b1g b2g e1g e1g e1g e2u
 TODO / Backlog
 --------------
     * `PointGroup`:
-        * implement comparison methods by group order and self.n
-              x.__lt__(y), x<=y calls x.__le__(y), x==y calls x.__eq__(y), x!=y calls x.__ne__(y),
-              x>y calls x.__gt__(y), and x>=y calls x.__ge__(y).
-        * in __init__:
-              * check lower bound for n depending on point group
         * generate irreps and character table from the generating symmetry operations
 
     * `IrreducibleRepresentation`:
-        * remove `degenerate` parameter, not neccessary:
-            Degeneracy = Dimension = character of symmetry operation `E`
-            simply reduce every Representation before multiplication, then
-            degeneracy does not matter anymore
         * implement correct Mulliken symbols:
             1-dimensional characters `A` und `B`
             2-dimensional charakters `E`
