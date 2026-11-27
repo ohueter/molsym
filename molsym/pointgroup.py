@@ -314,6 +314,69 @@ def _generate(key):
     return generators, operations, classes, mulliken_table(classes, characters(classes))
 
 
+# --- subgroups --------------------------------------------------------------------------
+
+def _orientation_key(orientation):
+    """
+    Normalized (z_to, x_to) of an orientation, or None for the standard orientation.
+    z_to and x_to are the directions in the group's frame of the subgroup's z and x axes.
+    """
+    if orientation is None:
+        return None
+    vectors = [[float(c) for c in v] for v in orientation]
+    if len(vectors) != 2 or any(len(v) != 3 for v in vectors):
+        raise ValueError('orientation must be two 3-vectors (z_to, x_to), got {}'.format(orientation))
+    z, x = vectors
+    z, x = ([c / sum(d * d for d in v) ** 0.5 for c in v] for v in (z, x))
+    if abs(sum(a * b for a, b in zip(z, x))) > 1e-9:
+        raise ValueError('x_to must be perpendicular to z_to, got {}'.format(orientation))
+    return tuple(round(c, 12) + 0.0 for c in z), tuple(round(c, 12) + 0.0 for c in x)
+
+
+def _rotation(orientation):
+    """The rotation R mapping x, y, z on x_to, z_to × x_to, z_to."""
+    z, x = orientation
+    y = (z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0])
+    return SymmetryOperation(tuple(zip(x, y, z)))
+
+
+@lru_cache(maxsize=None)
+def _class_map(subgroup, group, orientation):
+    """
+    For each class of the subgroup, the index of the class of the group that contains it,
+    or None if the subgroup, embedded as R h R^-1, is not a subgroup of the group.
+    """
+    index = {op: i for i, c in enumerate(_generate(group)[2]) for op in c}
+    if orientation is None:
+        embed = lambda op: op  # noqa: E731
+    else:
+        rotation = _rotation(orientation)
+        embed = lambda op: rotation * op * rotation.inverse()  # noqa: E731
+    if any(embed(op) not in index for op in _generate(subgroup)[0]):
+        return None
+    return tuple(index[embed(c.representative)] for c in _generate(subgroup)[2])
+
+
+def _common_subgroup(groups):
+    """The group of those given that is a subgroup of all others in standard orientation."""
+    for group in groups:
+        if all(group.is_subgroup_of(other) for other in groups):
+            return group
+    raise ValueError(
+        'cannot combine irreps of the point groups {}: none is a subgroup of the others in standard '
+        'orientation; use IrreducibleRepresentation.lower() with an orientation'.format(
+            ', '.join(map(str, groups))))
+
+
+def _lowered(irreps):
+    """The irreps, lowered to the group that is a subgroup of all their groups."""
+    groups = list(dict.fromkeys(irrep.pg for irrep in irreps))
+    if len(groups) <= 1:
+        return list(irreps)  # nothing to lower
+    group = _common_subgroup(groups)
+    return list(flatten(irrep.lower(group) for irrep in irreps))
+
+
 _PRIMES = (('″', 'pp'), ('"', 'pp'), ('′', 'p'), ("'", 'p'))  # '' becomes pp, too
 
 
@@ -553,6 +616,56 @@ class PointGroup(object):
         """Returns the totally symmetric irreducible representation of the point group."""
         return next(iter(self.elements.values()))
 
+    def is_subgroup_of(self, group, orientation=None):
+        """
+        True if this point group is a subgroup of `group`.
+
+        Parameters
+        ----------
+            group : PointGroup
+            orientation : (z_to, x_to), optional
+                Directions in the frame of `group` that the z and x axes of this point
+                group are rotated to. By default, both groups are in their standard
+                orientation (see the README), eg. C2v with its σv in the xz plane.
+
+        Example
+        -------
+            >>> PointGroup('C2v').is_subgroup_of(PointGroup('D6h'))
+            True
+            >>> PointGroup('D3d').is_subgroup_of(PointGroup('Oh'))
+            False
+            >>> PointGroup('D3d').is_subgroup_of(PointGroup('Oh'), orientation=((1, 1, 1), (1, -1, 0)))
+            True
+        """
+        if not isinstance(group, PointGroup):
+            raise TypeError('expected PointGroup, got {}'.format(type(group).__name__))
+        return _class_map((self.pg, self.n), (group.pg, group.n), _orientation_key(orientation)) is not None
+
+    def correlation(self, subgroup, orientation=None):
+        """
+        Correlation table: each irrep of this point group lowered to the subgroup.
+
+        Parameters
+        ----------
+            subgroup : PointGroup
+            orientation : (z_to, x_to), optional
+                As in `is_subgroup_of`.
+
+        Returns
+        -------
+            dict
+                For each irrep of this point group, in canonical order, the sorted list of
+                irreps of the subgroup that it correlates with.
+
+        Example
+        -------
+            >>> d6h = PointGroup('D6h')
+            >>> for irrep, lowered in d6h.correlation(PointGroup('D3h')).items():
+            ...     print(irrep, *lowered, end='; ')
+            a1g a1p; a2g a2p; b1g a1pp; b2g a2pp; e1g epp; e2g ep; a1u a1pp; a2u a2pp; b1u a1p; b2u a2p; e1u ep; e2u epp; 
+        """
+        return {irrep: irrep.lower(subgroup, orientation) for irrep in self.elements.values()}
+
     def reduce(self, characters):
         """
         Decompose a (reducible) representation into irreducible representations.
@@ -660,15 +773,59 @@ class IrreducibleRepresentation(object):
         """Product of two irreducible representations from the same point group."""
         return tuple(a*b for a, b in zip(self.irrep, other.irrep))
 
+    def lower(self, subgroup, orientation=None):
+        """
+        Lowering of symmetry: the irreps of a subgroup that this irrep correlates with.
+
+        Parameters
+        ----------
+            subgroup : PointGroup
+                A subgroup of the point group of this irrep.
+            orientation : (z_to, x_to), optional
+                Directions in the frame of this irrep's point group that the z and x axes
+                of the subgroup are rotated to; by default both groups are in standard
+                orientation. Eg. ((1, 1, 1), (1, -1, 0)) puts the C3 axis of D3d on a C3
+                axis of Oh, and ((0, 0, 1), (0, 1, 0)) the σv planes of C2v on the σd
+                planes of D6h.
+
+        Returns
+        -------
+            list of IrreducibleRepresentation
+                Sorted, with multiplicities.
+
+        Raises
+        ------
+            ValueError
+                If `subgroup` (in this orientation) is not a subgroup, or the orientation
+                is not two perpendicular 3-vectors.
+
+        Example
+        -------
+            >>> oh = PointGroup('Oh')
+            >>> print(*oh.t2g.lower(PointGroup('D4h')))
+            b2g eg
+            >>> print(*oh.t2g.lower(PointGroup('D3d'), orientation=((1, 1, 1), (1, -1, 0))))
+            a1g eg
+        """
+        if not isinstance(subgroup, PointGroup):
+            raise TypeError('expected PointGroup, got {}'.format(type(subgroup).__name__))
+        class_map = _class_map((subgroup.pg, subgroup.n), (self.pg.pg, self.pg.n), _orientation_key(orientation))
+        if class_map is None:
+            raise ValueError('{} is not a subgroup of {}{}'.format(
+                subgroup, self.pg, '' if orientation is None else ' in orientation {}'.format(orientation)))
+        return subgroup.reduce(self.irrep[i] for i in class_map)
+
     def __mul__(self, other):
         """
         Multiplication of an irreducible representation with another irreducible
-        representation or a list of irreducible representation from the same point group.
+        representation or a list of irreducible representation.
+
+        Irreps of different point groups are first lowered to the one point group that is a
+        subgroup of the others in standard orientation (see `lower`), eg. D6h and C2v to C2v.
 
         Parameters
         ----------
             other : (list of) IrreducibleRepresentation
-                All multiplied irreducible representations have to be elements of the same point group.
 
         Returns
         -------
@@ -681,8 +838,9 @@ class IrreducibleRepresentation(object):
 
         Raises
         ------
-            NotImplementedError
-                If the irreducible representations are elements of different point groups.
+            ValueError
+                If the irreducible representations are elements of different point groups,
+                none of which is a subgroup of the others in standard orientation.
             TypeError
                 If a parameter with type other than (list of) IrreducibleRepresentation is passed.
 
@@ -693,16 +851,21 @@ class IrreducibleRepresentation(object):
             e
             >>> print(*(d3.e * d3.e))
             a1 a2 e
+            >>> print(*(PointGroup('D6h').e1u * PointGroup('C2v').a2))
+            b1 b2
         """
         if isinstance(other, IrreducibleRepresentation):
-            self._check_same_group(other)
+            if other.pg != self.pg:
+                group = _common_subgroup([self.pg, other.pg])
+                products = sorted(flatten(a * b for a in self.lower(group) for b in other.lower(group)))
+                return products[0] if len(products) == 1 else products
             # The product is in general reducible (always, if both factors are degenerate)
             irreps = self.pg.reduce(self._irrep_product(other))
             return irreps[0] if len(irreps) == 1 else irreps
         elif isinstance(other, list):
             # besser: self * list_product(other) = self * reduce(mul, other)
             # was der konvention entspricht, dass in a x (b x c) die klammer zuerst ausgerechnet wird
-            all_products = list(flatten([self*irrep for irrep in other]))
+            all_products = _lowered(list(flatten([self*irrep for irrep in other])))
             all_products.sort()
             return all_products
         else:
@@ -714,7 +877,10 @@ class IrreducibleRepresentation(object):
         return NotImplemented
 
     def __add__(self, other):
-        """Addition of two irreducible representations gives a list of IrreducibleRepresentation."""
+        """
+        Addition of two irreducible representations gives a list of IrreducibleRepresentation.
+        Irreps of different point groups are lowered as in multiplication.
+        """
         if isinstance(other, list):
             irrep_list = [self] + other
         elif isinstance(other, IrreducibleRepresentation):
@@ -722,7 +888,9 @@ class IrreducibleRepresentation(object):
         else:
             return NotImplemented
         for irrep in irrep_list:
-            self._check_same_group(irrep)
+            if not isinstance(irrep, IrreducibleRepresentation):
+                raise TypeError('expected IrreducibleRepresentation, got {}'.format(type(irrep).__name__))
+        irrep_list = _lowered(irrep_list)
         irrep_list.sort()
         return irrep_list
 
@@ -748,12 +916,6 @@ class IrreducibleRepresentation(object):
         if exponent == 0:
             return self.pg.ts
         return reduce(mul, [self] * exponent)
-
-    def _check_same_group(self, other):
-        if not isinstance(other, IrreducibleRepresentation):
-            raise TypeError('expected IrreducibleRepresentation, got {}'.format(type(other).__name__))
-        if self.pg != other.pg:
-            raise NotImplementedError('no automatic lowering of symmetry: cannot combine irreps of non-identical point groups {} and {}.'.format(self.pg, other.pg))
 
     def __str__(self):
         return self.pg.symbol(self)

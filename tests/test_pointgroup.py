@@ -339,8 +339,9 @@ def test_lists_with_other_types_raise(op):
     lambda a, b: [b] * a,
 ])
 def test_mixing_point_groups_raises(op):
-    with pytest.raises(NotImplementedError):
-        op(C2v().a1, D2h().ag)
+    # neither C2v nor D3 is a subgroup of the other
+    with pytest.raises(ValueError, match='none is a subgroup'):
+        op(C2v().a1, D3().a1)
 
 
 def test_mixed_group_comparison_raises():

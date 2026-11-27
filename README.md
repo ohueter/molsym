@@ -133,8 +133,31 @@ then A, B, E, T, G, H, then by subscript, then `a` before `b`. It starts with th
 * `x * [...]` and `[...] * x` multiply every element of the list by `x`;
   `x + [...]` and `[...] + x` add `x` to the list.
 * `x ** n` is the n-fold direct product; `x ** 0` is the totally symmetric irrep.
-* Irreps of different point groups cannot be combined (`NotImplementedError`);
-  there is no automatic lowering of symmetry yet.
+* Irreps of different point groups are lowered to the group that is a subgroup of the others
+  in standard orientation, and combined there: `d6h.e1u * c2v.a2` is `[b1, b2]` of C2v, the
+  C2v whose σv contains x, which is a σv plane of D6h. If there is no such group, combining
+  them raises `ValueError`; use `lower()` with an orientation instead.
+
+**Lowering of symmetry**:
+* `x.lower(H)` gives the irreps of the subgroup H that x correlates with, and
+  `G.correlation(H)` the correlation table of all irreps of G; `H.is_subgroup_of(G)` tells
+  whether H is a subgroup.
+* By default both groups are in their standard orientation (see Axes). Other orientations
+  are given by the directions in G that the z and x axes of H point to,
+  `orientation=(z_to, x_to)`. Where the standard orientation is no subgroup, or a different
+  one, this is needed, eg. for D3d in Oh, or for the C2v whose σv planes are σd of D6h:
+
+```python
+>>> oh, d3d = PointGroup('Oh'), PointGroup('D3d')
+>>> print(*oh.t2g.lower(PointGroup('D4h')))
+b2g eg
+>>> print(*oh.t2g.lower(d3d, orientation=((1, 1, 1), (1, -1, 0))))
+a1g eg
+>>> d6h, c2v = PointGroup('D6h'), PointGroup('C2v')
+>>> print(*d6h.b1u.lower(c2v), *d6h.b1u.lower(c2v, orientation=((0, 0, 1), (0, 1, 0))))
+b1 b2
+
+```
 
 **Symmetry operations** (`SymmetryOperation`) are orthogonal 3×3 matrices acting on
 Cartesian coordinates:
@@ -211,5 +234,5 @@ a1g b1g b2g e1g e1g e1g e2u
 
 TODO / Backlog
 --------------
-    * `IrreducibleRepresentation`:
-        * lowering of symmetry when multiplied with an irrep from a different point group, if possible.
+    * `PointGroup`:
+        * find all inequivalent orientations of a subgroup automatically
