@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "molsym"
-version = "0.1"
+version = "1.0"
 description = "Analytic point group algebra for molecular symmetry operations."
 readme = "README.md"
 authors = [{ name = "Ole Hüter" }]
@@ -17,7 +17,7 @@ keywords = [
     "representation", "irreducible", "reducible", "character", "Mulliken",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Programming Language :: Python :: 3",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Chemistry",
@@ -28,6 +28,8 @@ test = ["pytest", "pytest-cov"]
 
 [project.urls]
 Homepage = "https://github.com/ohueter/molsym"
+Repository = "https://github.com/ohueter/molsym"
+Issues = "https://github.com/ohueter/molsym/issues"
 
 [tool.setuptools]
 packages = ["molsym"]
