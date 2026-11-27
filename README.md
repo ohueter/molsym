@@ -46,11 +46,17 @@ symbols in lowercase:
 ```python
 >>> from molsym import PointGroup
 >>> d6h = PointGroup('D6h')
->>> print(d6h.b2g * d6h.b1u)          # direct product of two irreps
+
+>>> # direct product of two irreps
+>>> print(d6h.b2g * d6h.b1u)
 a2u
->>> print(*(d6h.e1g * d6h.e2u))       # a product of degenerate irreps is a list of irreps
+
+>>> # a product of degenerate irreps is a list of irreps
+>>> print(*(d6h.e1g * d6h.e2u))
 b1u b2u e1u
->>> print(*d6h.reduce((6, 0, 0, 0, -2, 0, 0, 0, 0, -6, 2, 0)))   # the six p_z orbitals of benzene
+
+>>> # the six p_z orbitals of benzene
+>>> print(*d6h.reduce((6, 0, 0, 0, -2, 0, 0, 0, 0, -6, 2, 0)))
 b2g e1g a2u e2u
 
 ```
@@ -77,6 +83,7 @@ example Hollas [[1]](#literature).
 >>> c3v = PointGroup('C3v')
 >>> print(*c3v.classes)
 E 2C3 3σv
+
 >>> for symbol, irrep in c3v.elements.items():
 ...     print(symbol, *irrep.irrep)
 a1 1 1 1
@@ -98,15 +105,23 @@ vibration of symmetry e2g excited in the upper state, the vibronic state is B2u 
 which the (x, y) component of the dipole moment connects to the vibrationless ground state.
 
 ```python
->>> ground, excited = d6h.a1g, d6h.b2u   # electronic states
->>> dipole = [d6h.a2u, d6h.e1u]          # z and (x, y)
+>>> # electronic states
+>>> ground, excited = d6h.a1g, d6h.b2u
+
+>>> # the components of the dipole moment: z and (x, y)
+>>> dipole = [d6h.a2u, d6h.e1u]
 >>> d6h.ts in ground * excited * dipole
 False
->>> print(excited * d6h.e2g)             # vibronic state with one quantum of an e2g vibration
+
+>>> # vibronic state with one quantum of an e2g vibration
+>>> print(excited * d6h.e2g)
 e1u
+
 >>> d6h.ts in ground * (excited * d6h.e2g) * dipole
 True
->>> [d6h.ts in ground * (excited * d6h.e2g) * component for component in dipole]   # z, (x, y)
+
+>>> # for z and for (x, y) separately
+>>> [d6h.ts in ground * (excited * d6h.e2g) * component for component in dipole]
 [False, True]
 
 ```
@@ -116,6 +131,7 @@ Sums, powers and longer expressions:
 ```python
 >>> print(*(d6h.e1g ** 2))
 a1g a2g e2g
+
 >>> print(*(d6h.e2u + d6h.e1g * d6h.e2u * d6h.e2u + d6h.a1g))
 a1g b1g b2g e1g e1g e1g e2u
 
@@ -129,6 +145,7 @@ The three B–F σ bonds of BF3 (D3h) are unchanged by E, by one C2′, by σh a
 >>> d3h = PointGroup('D3h')
 >>> print(*d3h.classes)
 E 2C3 3C2′ 2S3 σh 3σv
+
 >>> print(*d3h.reduce((3, 0, 1, 0, 3, 1)))
 a1p ep
 
@@ -142,6 +159,7 @@ The nine Cartesian displacements of water (C2v, molecule in the yz plane):
 >>> c2v = PointGroup('C2v')
 >>> print(*c2v.classes)
 E C2 σv σd
+
 >>> print(*c2v.reduce((9, -1, 1, 3)))
 a1 a1 a1 a2 b1 b1 b2 b2 b2
 
@@ -156,6 +174,7 @@ a1 a1 a1 a2 b1 b1 b2 b2 b2
 >>> oh = PointGroup('Oh')
 >>> print(*oh.t2g.lower(PointGroup('D4h')))
 b2g eg
+
 >>> for irrep, lowered in oh.correlation(PointGroup('Td')).items():
 ...     print(irrep, '->', *lowered)
 a1g -> a1
@@ -181,10 +200,15 @@ planes are σd planes of D6h:
 >>> d3d = PointGroup('D3d')
 >>> d3d.is_subgroup_of(oh)
 False
+
 >>> print(*oh.t2g.lower(d3d, orientation=((1, 1, 1), (1, 0, -1))))
 a1g eg
->>> print(*d6h.b1u.lower(c2v), *d6h.b1u.lower(c2v, orientation=((0, 0, 1), (0, 1, 0))))
-b1 b2
+
+>>> print(*d6h.b1u.lower(c2v))
+b1
+
+>>> print(*d6h.b1u.lower(c2v, orientation=((0, 0, 1), (0, 1, 0))))
+b2
 
 ```
 
@@ -196,6 +220,7 @@ or a σd plane:
 ```python
 >>> oh.orientations(d3d)
 [((1, 1, 1), (1, 0, -1))]
+
 >>> for orientation in oh.orientations(c2v):
 ...     print(*orientation, ':', *oh.eg.lower(c2v, orientation))
 (0, 0, 1) (1, 0, 0) : a1 a1
@@ -221,10 +246,14 @@ C∞v and D∞h have an irrep for every k = 1, 2, 3, …: Π, Δ, Φ and so on. 
 Greek symbols are understood as well:
 
 ```python
->>> dinfh = PointGroup('D∞h')         # or PointGroup('Dinfh')
->>> pi_u = dinfh('Πu')                # the same irrep as dinfh.pi_u and dinfh.e1u
+>>> # the same as PointGroup('Dinfh')
+>>> dinfh = PointGroup('D∞h')
+
+>>> # the same irrep as dinfh.pi_u and dinfh.e1u
+>>> pi_u = dinfh('Πu')
 >>> print(pi_u, pi_u.greek, pi_u.irrep)
 e1u Πu (2, '2cos(φ)', 0, -2, '2cos(φ)', 0)
+
 >>> print(*(dinfh('Πg') * pi_u))
 a1u a2u e2u
 
@@ -244,7 +273,8 @@ perpendicular to the axis of the linear molecule. With the bent molecule in the 
 C2v, that axis becomes y:
 
 ```python
->>> bent = ((1, 0, 0), (0, 1, 0))     # z and x of C2v in the frame of D∞h, whose axis is z
+>>> # z and x of C2v in the frame of D∞h, whose axis is z
+>>> bent = ((1, 0, 0), (0, 1, 0))
 >>> for symbol in ('Σg+', 'Σu+', 'Πg', 'Πu'):
 ...     print(symbol, '->', *dinfh(symbol).lower(c2v, bent))
 Σg+ -> a1
@@ -259,12 +289,18 @@ C2v, that axis becomes y:
 ```python
 >>> print(*d6h.generators)
 C6(z) C2(x) σ(xy)
->>> print(*d6h.classes[7])            # the operations of the class 2S6
+
+>>> # the operations of the class 2S6
+>>> print(*d6h.classes[7])
 S6(z) S6^5(z)
+
 >>> from molsym import SymmetryOperation
 >>> c4 = SymmetryOperation.rotation((0, 0, 1), 4)
->>> c4((1, 0, 0))                     # applied to a point
+
+>>> # applied to a point
+>>> c4((1, 0, 0))
 (0.0, 1.0, 0.0)
+
 >>> print(SymmetryOperation.reflection((0, 0, 1)) * c4)
 S4(z)
 
@@ -279,10 +315,13 @@ The most common point groups have a class of their own as a shorthand, like `D2h
 >>> from molsym import D2h
 >>> D2h() == PointGroup('D2h')
 True
+
 >>> print(D2h('b2g') * D2h('b1u'))
 b3u
+
 >>> print(repr(D2h('b1g')))
 IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1))
+
 >>> from molsym import Td
 >>> print(*Td().elements)
 a1 a2 e t1 t2
@@ -633,7 +672,9 @@ and Σg+ + Σg− both become ag + b1g.
 ```bash
 pip install -e '.[test]'
 pytest
-pytest --cov    # with line and branch coverage report
+
+# with line and branch coverage report
+pytest --cov
 ```
 
 `pytest` also runs the examples in this README and in the docstrings as doctests.
@@ -662,4 +703,4 @@ matrices.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](https://github.com/ohueter/molsym/blob/master/LICENSE).
