@@ -4,12 +4,14 @@ Molecular symmetry point group and irreducible representation objects supporting
 
 This package is under development. Names and functionality are likely to change.
 
-Currently supported point groups:
-C1, C2v, D3, D2h, D6h.
+Currently supported point groups: C1, Cs, Ci, C2, C2h, and Cnv, Dn, Dnh, Dnd for any n
+(eg. `PointGroup('D5h')` or `PointGroup('Dnh', n=5)`); the named classes `C1`, `C2v`, `D3`,
+`D2h` and `D6h` are shorthands. Groups with complex characters (Cn and Cnh for n ≥ 3, Sn)
+and the cubic and icosahedral groups are not supported yet.
 
-Additional point groups can be added in `pointgroup.py`: their generators and class order
-go into `_DEFINITIONS`. Their irreps, characters and Mulliken symbols are derived from
-the classes. Only point groups with integer characters are supported for now.
+A point group is defined in `pointgroup.py` by its generators only (`_GENERATORS`); its
+classes, their order, its irreps, characters and Mulliken symbols are all derived from them.
+D48h (192 operations) takes about a second, smaller groups much less.
 
 Installation and tests
 ----------------------
@@ -24,15 +26,18 @@ pytest --cov    # with line and branch coverage report
 Conventions
 -----------
 **Character tables** are derived from the classes of symmetry operations with Dixon's
-method (exact, in modular arithmetic; `molsym/character_table.py`). They reproduce the tables of
+method (exact, in modular arithmetic; `molsym/character_table.py`). For C1, C2v, D3, D2h and
+D6h they reproduce the tables of
 [Gernot Katzer](http://www.gernot-katzers-spice-pages.com/character_tables/), whose
-column order and axis conventions molsym uses.
+axis conventions molsym uses.
 
-**Axes**: z is the principal axis. C2′ axes and σv planes contain the x axis,
-C2″ axes and σd planes contain the y axis.
+**Axes**: z is the principal axis. C2′ axes and σv planes contain the x axis; the other
+C2 axes perpendicular to z are C2″, the other planes containing z are σd.
 
-**Columns** (one per class of symmetry operations, in this order, as given by
-`[str(c) for c in pg.classes]`):
+**Columns** (one per class of symmetry operations, as given by `[str(c) for c in pg.classes]`)
+follow one rule: proper before improper operations; within each, E (or i) first, then the
+operations about z by their power k/n (C6 = C6¹, C3 = C6², C2 = C6³; S6, S3, σh = S1), then
+those perpendicular to z, along x first. Examples:
 
 | Group | Classes |
 |-------|---------|
@@ -41,16 +46,21 @@ C2″ axes and σd planes contain the y axis.
 | D3    | E, 2C3, 3C2′ |
 | D2h   | E, C2(z), C2′(x), C2″(y), i, σh(xy), σv(xz), σd(yz) |
 | D6h   | E, 2C6, 2C3, C2, 3C2′, 3C2″, i, 2S6, 2S3, σh, 3σv, 3σd |
+| D3h   | E, 2C3, 3C2′, 2S3, σh, 3σv |
+| D5h   | E, 2C5, 2C5², 5C2′, 2S5, 2S5³, σh, 5σv |
+| D4d   | E, 2C4, C2, 4C2′, 2S8, 2S8³, 4σd |
 
-Some references order the improper classes differently, e.g. D6h as … i, 2S3, 2S6, σh, 3σd, 3σv.
-Characters taken from such a table must be reordered before they are passed to
+Other references order the columns differently: Katzer for example has D3h as E, 2C3, 3C2′,
+σh, 2S3, 3σv and D4d as E, 2S8, 2C4, 2S8³, C2, 4C2′, 4σd, others D6h as … i, 2S3, 2S6, σh,
+3σd, 3σv. Characters taken from such a table must be reordered before they are passed to
 `PointGroup.reduce()` or `IrreducibleRepresentation()`.
 
-**Groups** are generated from their generators (`PointGroup.generators`, following Katzer,
-e.g. C6, C2′ and i for D6h). `PointGroup.operations` holds all symmetry operations, and
-`PointGroup.classes` their classes of conjugate operations in column order. Each
-`ConjugacyClass` has a `label` and a `representative`, the operation listed above
-(e.g. C2(x) for 3C2′), and contains its operations:
+**Groups** are generated from their generators (`PointGroup.generators`): C_n(z), plus
+σ(xz) for Cnv, σh for Cnh, C2(x) for Dn, C2(x) and σh for Dnh; S_2n(z) and C2(x) for Dnd.
+`PointGroup.operations` holds all symmetry operations, and `PointGroup.classes` their
+classes of conjugate operations in column order. Each `ConjugacyClass` has a `label` and a
+`representative`, its first operation in column order, preferring axes and planes along x
+and y (e.g. C2(x) for 3C2′, C2(y) for 3C2″, S5³ rather than S5⁷), and contains its operations:
 
 ```python
 >>> from molsym import PointGroup
@@ -62,7 +72,9 @@ S6(z) S6^5(z)
 
 ```
 
-**Characters** are tuples of integers, one per column. `PointGroup.symop_multiplicity`
+**Characters** are tuples, one number per column: ints where they are integers, else
+floats rounded to 12 digits (e.g. 2cos72° = 0.61803398875 in C5v), which `reduce` handles
+up to a rounding error. `PointGroup.symop_multiplicity`
 holds the number of operations in each class, `PointGroup.order` the group order.
 The dimension of an irrep is its character under E (`IrreducibleRepresentation.dimension`);
 `IrreducibleRepresentation.degenerate` is true for dimensions above one.
@@ -171,11 +183,10 @@ a1g b1g b2g e1g e1g e1g e2u
 TODO / Backlog
 --------------
     * `PointGroup`:
-        * point groups with irrational characters (eg. C5v, D5h): `PointGroup.reduce`
-          with floating-point characters
+        * cubic and icosahedral point groups (T, Td, Th, O, Oh, I, Ih): their characters are
+          derived correctly already, generators and Mulliken symbols (`T`, `G`, `H`) are missing
 
     * `IrreducibleRepresentation`:
-        * Mulliken symbols for the cubic and icosahedral groups (`T`, `G`, `H`)
         * aliases for symbols with primes, so that `d3h("a1'")` and `d3h('a1′')` give `d3h.a1p`
           (do this last, once everything else is done)
         * lowering of symmetry when multiplied with an irrep from a different point group, if possible.

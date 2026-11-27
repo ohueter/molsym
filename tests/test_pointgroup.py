@@ -77,8 +77,8 @@ def test_default_is_c1():
     assert PointGroup() == C1()
 
 
-# known families with an n that has no table yet, unknown families, linear groups, junk
-@pytest.mark.parametrize('name', ['C2', 'C3', 'C3v', 'D2', 'D4', 'D3h', 'Td', 'Cinfv', 'C∞v', 'D∞h', ''])
+# groups with complex characters, cubic groups, linear groups, junk
+@pytest.mark.parametrize('name', ['C3', 'C4h', 'S4', 'Td', 'Oh', 'Ih', 'Cinfv', 'C∞v', 'D∞h', ''])
 def test_unsupported_group_raises(name):
     with pytest.raises(ValueError, match='not implemented'):
         PointGroup(name)
@@ -124,10 +124,14 @@ def test_non_integer_n_raises(n):
         PointGroup('Dnh', n=n)
 
 
-@pytest.mark.parametrize('name', ['S4', 'S6', 'D2d', 'C2h', 'C4v'])
-def test_valid_but_unimplemented_groups_say_so(name):
-    with pytest.raises(ValueError, match='not implemented'):
-        PointGroup(name)
+@pytest.mark.parametrize('name', ['Cs', 'Ci', 'C2', 'C2h', 'D2', 'C4v', 'D2d', 'D3h', 'D5h', 'D12h'])
+def test_groups_of_any_family_and_n(name):
+    assert str(PointGroup(name)) == name
+
+
+def test_n_is_ignored_for_groups_without_n():
+    assert PointGroup('Cs', n=2) == PointGroup('Cs')
+    assert PointGroup('Ci', n=3).n is None
 
 
 def test_unknown_symbol_raises_attribute_error():

@@ -176,15 +176,15 @@ def test_duplicate_symbols_raise():
         mulliken_table(classes, table + table[:1])
 
 
-def test_point_groups_with_non_integer_characters_are_not_supported(monkeypatch):
-    spec = [('E', Op.identity()), ('C5', C(Z, 5)), ('C5²', C(Z, 5, 2)), ('σv', SIGMA(Y))]
-    monkeypatch.setitem(pointgroup._DEFINITIONS, ('cnv', 5), (GENERATORS['C5v'], spec))
-    pointgroup._generate.cache_clear()
-    try:
-        with pytest.raises(NotImplementedError, match='non-integer'):
-            pointgroup.PointGroup('C5v')
-    finally:
-        pointgroup._generate.cache_clear()
+@pytest.mark.parametrize('name', ['C3', 'C5', 'C3h', 'C4h', 'S4', 'S6'])
+def test_point_groups_with_complex_characters_are_not_supported(name):
+    with pytest.raises(ValueError, match=r'point group {} is not implemented \(complex characters\)'.format(name)):
+        pointgroup.PointGroup(name)
+
+
+def test_generation_of_complex_groups_raises_not_implemented():
+    with pytest.raises(NotImplementedError, match='complex characters'):
+        pointgroup._generate(('cn', 3))
 
 
 # --- helpers ------------------------------------------------------------------------

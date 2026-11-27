@@ -33,7 +33,9 @@ Examples
 """
 
 from collections.abc import Iterable
+from fractions import Fraction
 from functools import lru_cache, reduce, total_ordering
+from math import atan2, pi
 from operator import mul
 from types import MappingProxyType
 import re
@@ -80,12 +82,10 @@ _LOW_N_EQUIVALENTS = {
 
 # --- point group definitions -----------------------------------------------------------
 #
-# Each point group is defined by its generators and by the order of its classes, which is
-# the column order of its character table. Its irreps and their characters are derived from
-# the classes (see molsym.character_table). The axes follow G. Katzer's character tables:
-# z is the principal axis, C2' axes and σv planes contain the x axis, C2'' axes and σd
-# planes the y axis. Each class is given by its label and one of its operations, which
-# becomes the representative of the class.
+# Each point group is defined by its generators. Its classes, their labels and order (the
+# columns of the character table), its irreps and their Mulliken symbols are derived from
+# them. The axes follow G. Katzer's character tables: z is the principal axis, C2' axes and
+# σv planes contain the x axis.
 
 _E = SymmetryOperation.identity()
 _I = SymmetryOperation.inversion()
@@ -94,24 +94,18 @@ _C = SymmetryOperation.rotation
 _S = SymmetryOperation.improper_rotation
 _SIGMA = SymmetryOperation.reflection
 
-_DEFINITIONS = {
-    ('cn', 1): ((), (('E', _E),)),
-    ('cnv', 2): (
-        (_C(_Z, 2), _SIGMA(_Y)),
-        (('E', _E), ('C2', _C(_Z, 2)), ('σv', _SIGMA(_Y)), ('σd', _SIGMA(_X)))),
-    ('dn', 3): (
-        (_C(_Z, 3), _C(_X, 2)),
-        (('E', _E), ('C3', _C(_Z, 3)), ('C2′', _C(_X, 2)))),
-    ('dnh', 2): (
-        (_C(_Z, 2), _C(_X, 2), _I),
-        (('E', _E), ('C2', _C(_Z, 2)), ('C2′', _C(_X, 2)), ('C2″', _C(_Y, 2)),
-         ('i', _I), ('σh', _SIGMA(_Z)), ('σv', _SIGMA(_Y)), ('σd', _SIGMA(_X)))),
-    ('dnh', 6): (
-        (_C(_Z, 6), _C(_X, 2), _I),
-        (('E', _E), ('C6', _C(_Z, 6)), ('C3', _C(_Z, 3)), ('C2', _C(_Z, 2)),
-         ('C2′', _C(_X, 2)), ('C2″', _C(_Y, 2)), ('i', _I), ('S6', _S(_Z, 6)), ('S3', _S(_Z, 3)),
-         ('σh', _SIGMA(_Z)), ('σv', _SIGMA(_Y)), ('σd', _SIGMA(_X)))),
+_GENERATORS = {
+    'cn': lambda n: [_C(_Z, n)],
+    'cnv': lambda n: [_C(_Z, n), _SIGMA(_Y)],
+    'cnh': lambda n: [_C(_Z, n), _SIGMA(_Z)],
+    'dn': lambda n: [_C(_Z, n), _C(_X, 2)],
+    'dnh': lambda n: [_C(_Z, n), _C(_X, 2), _SIGMA(_Z)],
+    'dnd': lambda n: [_S(_Z, 2 * n), _C(_X, 2)],
+    'sn': lambda n: [_S(_Z, n)],
+    'cs': lambda n: [_SIGMA(_Z)],
+    'ci': lambda n: [_I],
 }
+
 
 class ConjugacyClass(object):
     """
@@ -193,22 +187,67 @@ def _conjugacy_classes(operations):
     return classes
 
 
-def _label_classes(classes, spec):
-    """Order and label the classes as given by spec, a sequence of (label, representative)."""
-    labelled, used = [], set()
-    for label, representative in spec:
-        matches = [i for i, operations in enumerate(classes) if representative in operations]
-        if not matches:
-            raise ValueError('representative {} of class {} is not in the group'.format(representative, label))
-        index = matches[0]
-        if index in used:
-            raise ValueError('class {} is the same class as an earlier one'.format(label))
-        used.add(index)
-        others = [op for op in classes[index] if op != representative]
-        labelled.append(ConjugacyClass(label, [representative] + others))
-    if len(used) != len(classes):
-        missing = [str(c[0]) for i, c in enumerate(classes) if i not in used]
-        raise ValueError('no label for the classes of {}'.format(', '.join(missing)))
+_SUPERSCRIPTS = str.maketrans('0123456789', '⁰¹²³⁴⁵⁶⁷⁸⁹')
+
+
+def _horizontal_line(description):
+    """
+    Direction of the line in the xy plane that a C2 axis perpendicular to z, or a plane
+    containing z, consists of or contains; as its angle to x in [0, π).
+    """
+    x, y, _ = description.axis
+    if description.kind == 'σ':
+        x, y = -y, x  # the line in the plane is perpendicular to its normal
+    return round(atan2(y, x) % pi, 9) % round(pi, 9)
+
+
+def _sort_key(operation):
+    """
+    Position of an operation in the column order: proper before improper operations;
+    within each, E (or i) first, then the operations about z by their power k/n, then
+    those perpendicular to z: along x or y first, then by the angle of their line to x.
+    """
+    description = operation.describe()
+    if description.kind in 'Ei':
+        return (not operation.is_proper, 0, ())
+    if description.axis == _Z:
+        return (not operation.is_proper, 1, (Fraction(description.k, description.n),))
+    angle = _horizontal_line(description)
+    return (not operation.is_proper, 2, (angle not in (0, round(pi / 2, 9)), angle))
+
+
+def _class_label(operation):
+    """
+    Label of the class of an operation: E, i, C_n^k and S_n^k about z, σh, and C2′ or C2″
+    for C2 perpendicular to z, σv or σd for planes containing z: C2′ and σv contain x.
+    """
+    description = operation.describe()
+    if description.kind in 'Ei':
+        return description.kind
+    if description.axis == _Z:
+        if description.kind == 'σ':
+            return 'σh'
+        power = str(description.k).translate(_SUPERSCRIPTS) if description.k > 1 else ''
+        return '{}{}{}'.format(description.kind, description.n, power)
+    contains_x = _horizontal_line(description) == 0
+    if description.kind == 'C':
+        return 'C2′' if contains_x else 'C2″'
+    return 'σv' if contains_x else 'σd'
+
+
+def _label_classes(classes):
+    """
+    Label the classes and put them in column order. The representative of each class is
+    its first operation in column order, eg. C5² rather than C5³, and decides its position.
+    """
+    labelled = []
+    for operations in classes:
+        operations = sorted(operations, key=_sort_key)
+        labelled.append(ConjugacyClass(_class_label(operations[0]), operations))
+    labelled.sort(key=lambda c: _sort_key(c.representative))
+    labels = [c.label for c in labelled]
+    if len(set(labels)) != len(labels):
+        raise ValueError('classes with the same label: {}'.format(', '.join(labels)))
     return tuple(labelled)
 
 
@@ -218,13 +257,14 @@ def _generate(key):
     Generators, operations, classes and character table of the point group `key` = (family, n).
     The character table is a tuple of (Mulliken symbol, characters), in canonical order.
     """
-    generators, spec = _DEFINITIONS[key]
-    classes = _label_classes(_conjugacy_classes(_closure(generators)), spec)
+    family, n = key
+    generators = tuple(g for g in _GENERATORS[family](n) if g != _E)
+    classes = _label_classes(_conjugacy_classes(_closure(generators)))
     operations = tuple(op for c in classes for op in c)
-    table = mulliken_table(classes, characters(classes))
-    if not all(isinstance(x, int) for _, irrep in table for x in irrep):
-        raise NotImplementedError('point groups with non-integer characters are not supported yet')
-    return tuple(generators), operations, classes, table
+    irreps = characters(classes)
+    if any(isinstance(x, complex) for irrep in irreps for x in irrep):
+        raise NotImplementedError('complex characters')
+    return generators, operations, classes, mulliken_table(classes, irreps)
 
 
 class PointGroup(object):
@@ -261,7 +301,7 @@ class PointGroup(object):
         pg = pg.lower()
         if pg.isalpha():
             self.pg = pg
-            self.n = n
+            self.n = n if pg in _FAMILY_MIN_N else None  # eg. Cs has no n
         else:
             # if pg contains numbers, ignore n and parse pg as specific point group
             regexp_digit = r'\d+'
@@ -273,11 +313,15 @@ class PointGroup(object):
             self.pg = re.sub(regexp_digit, 'n', pg)
         self._check_n()
         key = (self.pg, self.n)
-        if key not in _DEFINITIONS:
+        if self.pg not in _GENERATORS:
             raise ValueError('point group {} is not implemented'.format(self))
+        try:
+            table = _generate(key)[3]
+        except NotImplementedError as error:
+            raise ValueError('point group {} is not implemented ({})'.format(self, error)) from None
         # read-only view: the irreps define the group and must not change after construction
         self.elements = MappingProxyType({symbol: IrreducibleRepresentation(self, irrep)
-                                          for symbol, irrep in _generate(key)[3]})
+                                          for symbol, irrep in table})
         self._symbols = {irrep: symbol for symbol, irrep in self.elements.items()}
         # canonical position of each irrep in the character table, used for sorting
         self._rank = {irrep: i for i, irrep in enumerate(self.elements.values())}
@@ -447,11 +491,12 @@ class PointGroup(object):
 
         Uses the reduction formula a_i = 1/h * sum_k g_k * chi_i(k) * chi(k), where h is the
         group order and g_k the number of symmetry operations in class k. Only valid for
-        point groups with real characters.
+        point groups with real characters. Integer characters are reduced exactly, others
+        (eg. 2cos72° in D5h) up to a rounding error of 1e-6.
 
         Parameters
         ----------
-            characters : tuple of int
+            characters : tuple of int or float
                 Characters of the representation, one per class, in character table order.
 
         Returns
@@ -480,8 +525,8 @@ class PointGroup(object):
         result = []
         for irrep in self.elements.values():
             total = sum(g * x * y for g, x, y in zip(self.symop_multiplicity, irrep.irrep, characters))
-            multiplicity, remainder = divmod(total, self.order)
-            if remainder or multiplicity < 0:
+            multiplicity = round(total / self.order)
+            if abs(total - multiplicity * self.order) > 1e-6 * self.order or multiplicity < 0:
                 raise ArithmeticError('characters {} are not a representation of point group {}'.format(characters, self))
             result.extend([irrep] * multiplicity)
         return result

@@ -1,5 +1,6 @@
 """Tests for the generation of point groups from their generators and for their classes."""
 from collections import Counter
+from math import pi
 
 import pytest
 
@@ -138,10 +139,10 @@ def test_generation_is_cached():
 
 
 def test_character_tables_have_one_column_per_class():
-    for key, (_, spec) in pointgroup._DEFINITIONS.items():
-        table = pointgroup._generate(key)[3]
-        assert len(table) == len(spec), key  # as many irreps as classes
-        assert all(len(irrep) == len(spec) for _, irrep in table), key
+    for name in GROUPS:
+        pg = PointGroup(name)
+        assert len(pg.elements) == len(pg.classes), name  # as many irreps as classes
+        assert all(len(irrep.irrep) == len(pg.classes) for irrep in pg.elements.values()), name
 
 
 # --- ConjugacyClass ----------------------------------------------------------------
@@ -182,23 +183,26 @@ def test_closure_without_generators_is_trivial_group():
     assert pointgroup._closure([]) == [Op.identity()]
 
 
-def _d3_classes():
-    return pointgroup._conjugacy_classes(pointgroup._closure([Op.rotation(Z, 3), Op.rotation(X, 2)]))
+def test_label_classes_rejects_duplicate_labels():
+    classes = pointgroup._conjugacy_classes(pointgroup._closure([Op.rotation(Z, 3)]))
+    with pytest.raises(ValueError, match='classes with the same label: E, C3, C3, C3²'):
+        pointgroup._label_classes(classes + classes[1:2])
 
 
-def test_label_classes_rejects_foreign_representative():
-    spec = [('E', Op.identity()), ('C3', Op.rotation(Z, 3)), ('C2′', Op.rotation(Y, 4))]
-    with pytest.raises(ValueError, match='C2′ is not in the group'):
-        pointgroup._label_classes(_d3_classes(), spec)
+@pytest.mark.parametrize('operation, label', [
+    (Op.identity(), 'E'), (Op.inversion(), 'i'),
+    (Op.rotation(Z, 5, 2), 'C5²'), (Op.improper_rotation(Z, 12, 3), 'S4'),
+    (Op.improper_rotation(Z, 10, 3), 'S10³'), (Op.reflection(Z), 'σh'),
+    (Op.rotation(X, 2), 'C2′'), (Op.rotation(Y, 2), 'C2″'), (Op.rotation((1, 1, 0), 2), 'C2″'),
+    (Op.reflection(Y), 'σv'), (Op.reflection(X), 'σd'), (Op.reflection((1, 1, 0)), 'σd'),
+])
+def test_class_label(operation, label):
+    assert pointgroup._class_label(operation) == label
 
 
-def test_label_classes_rejects_two_labels_for_one_class():
-    spec = [('E', Op.identity()), ('C3', Op.rotation(Z, 3)), ('C3^2', Op.rotation(Z, 3, 2))]
-    with pytest.raises(ValueError, match='C3\\^2 is the same class'):
-        pointgroup._label_classes(_d3_classes(), spec)
-
-
-def test_label_classes_rejects_incomplete_spec():
-    spec = [('E', Op.identity()), ('C3', Op.rotation(Z, 3))]
-    with pytest.raises(ValueError, match='no label for the classes of C2'):
-        pointgroup._label_classes(_d3_classes(), spec)
+def test_horizontal_line_angles():
+    line = lambda op: pointgroup._horizontal_line(op.describe())
+    assert line(Op.rotation(X, 2)) == line(Op.reflection(Y)) == 0
+    assert line(Op.rotation(Y, 2)) == line(Op.reflection(X)) == round(pi / 2, 9)
+    assert line(Op.rotation((1, -1, 0), 2)) == round(3 * pi / 4, 9)
+    assert line(Op.reflection((1, 1, 0))) == round(3 * pi / 4, 9)
