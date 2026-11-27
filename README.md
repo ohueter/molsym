@@ -11,7 +11,8 @@ derived from them in exact arithmetic.
 **Contents:** [Features](#features) · [Installation](#installation) ·
 [Quick start](#quick-start) · [Examples](#examples) · [Conventions](#conventions) ·
 [How it works](#how-it-works) · [Literature](#literature) · [Reference](#reference) ·
-[Limitations](#limitations) · [Development](#development) · [License](#license)
+[Limitations](#limitations) · [Outlook](#outlook) · [Development](#development) ·
+[License](#license)
 
 ## Features
 
@@ -489,7 +490,7 @@ They have infinitely many operations and irreps, which changes these members:
 | `pg.correlation(subgroup, orientation=None, kmax=3)` | For the irreps up to `e`kmax.                                                                       |
 | `pg.orientations(subgroup)`                        | The z axis of the subgroup along the axis, or perpendicular to it with its x or y axis along the axis. |
 | `pg.operations`, `pg.generators`                   | Not available: `ValueError`.                                                                          |
-| `pg.reduce(characters)`                            | Not available: `NotImplementedError`. Lower the irreps to a finite subgroup instead.                  |
+| `pg.reduce(characters)`                            | Not available: `NotImplementedError`, see [Outlook](#outlook).                  |
 
 Their irreps have the additional members `x.k` (0 for Σ, 1 for Π, …), `x.sign` (1 or −1 for
 Σ+ and Σ−, else 0), `x.parity` (1 for g, −1 for u, 0 in C∞v) and `x.greek`. Their characters `x.irrep` contain
@@ -584,8 +585,8 @@ imported unasked: use `from molsym import T, O, I`. All other point groups are m
 ## Limitations
 
 - Double groups are not supported.
-- The linear groups C∞v and D∞h have no list of operations, and a representation of them
-  cannot be reduced from its characters: lower their irreps to a finite subgroup instead.
+- The linear groups C∞v and D∞h have no list of operations, and `reduce` is not available
+  for them, see [Outlook](#outlook).
 - molsym does not find the point group of a molecule from its coordinates.
 - Point groups can have up to 1000 symmetry operations (n ≤ 250 for Dnh and Dnd). Large
   ones take long to derive: D24h (96 operations) about 0.2 seconds, D48h (192 operations)
@@ -593,6 +594,39 @@ imported unasked: use `from molsym import T, O, I`. All other point groups are m
   is derived once per Python session.
 - `reduce` accepts characters that give whole multiplicities to within 1e-6. The vectors of
   an orientation must be accurate to about nine digits.
+
+## Outlook
+
+### What the linear groups lack, and why
+
+Some members of C∞v and D∞h are missing or reduced because the groups are infinite, one
+because it is not written yet:
+
+| Member                              | Reason                                                                                                                                                             | Can it be improved?                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `operations`, `generators`, `order` | Mathematical: there is an operation for every angle φ, so they cannot be listed, and no finite set of operations generates the group.                              | No.                                          |
+| `elements` up to Φ only             | Mathematical: there is an irrep for every k, so they cannot all be listed. The limit of k = 3 is a choice, and every irrep can be looked up by its symbol.         | Only the limit.                              |
+| `classes` as labels, characters as text | Mathematical in part: there is a class for every φ, so no tuple holds the character table. That `'2cos(2φ)'` is text and cannot be evaluated is a shortcut.    | Yes: characters as functions of φ.           |
+| `reduce`                            | Not implemented. The multiplicities are well defined: the sum over the classes in the reduction formula becomes an integral over φ.                                | Yes, see below.                              |
+
+### Reducing representations of the linear groups
+
+A tuple of numbers cannot describe the character of a representation of C∞v or D∞h, because
+the characters of the classes 2C(φ) and 2S(φ) depend on φ. `reduce` would have to take them
+as functions of φ, in one of two forms:
+
+- **Cosine coefficients.** The character of a finite-dimensional representation is always
+  c0 + c1·2cos(φ) + c2·2cos(2φ) + … with whole numbers ck. Given these, the reduction is
+  arithmetic with integers and exact: ck is the number of times `e`k is contained, and c0 is
+  divided between Σ+ and Σ− by the character of σv. In D∞h the characters of i and 2S(φ)
+  divide each of them between g and u in the same way.
+- **A Python function of φ**, eg. `lambda phi: 3 * (1 + 2 * cos(phi))` for the displacements
+  of three atoms on the axis. It would be evaluated at a number of angles to find the
+  coefficients, and the result checked at further angles, in floats.
+
+Lowering the irreps to a finite subgroup does not replace this. It gives the irreps of the
+subgroup, and a small subgroup cannot tell the irreps of the linear group apart: in D2h, Δg
+and Σg+ + Σg− both become ag + b1g.
 
 ## Development
 
