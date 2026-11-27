@@ -17,7 +17,7 @@ derived from them in exact arithmetic.
 
 - **Point groups**: C1, Cs, Ci, and Cn, Cnv, Cnh, Dn, Dnh, Dnd and Sn for any n, by name
   (`PointGroup('D5h')`) or by family (`PointGroup('Dnh', n=5)`); the cubic and icosahedral
-  groups T, Td, Th, O, Oh, I and Ih.
+  groups T, Td, Th, O, Oh, I and Ih; the linear groups C∞v and D∞h.
 - **Character tables** with classes, characters and Mulliken symbols, including irrational
   characters (2cos72° in D5h) and the complex pairs of Cn, Cnh, Sn, T and Th.
 - **Algebra of irreps**: direct products `x * y`, direct sums `x + y`, powers `x ** n`, also
@@ -213,6 +213,46 @@ b1 b2
 
 ```
 
+### Linear molecules
+
+C∞v and D∞h have an irrep for every k = 1, 2, 3, …: Π, Δ, Φ and so on. They are named `e1`,
+`e2`, `e3`, …, and Σ+ and Σ− are `a1` and `a2`, see [Linear groups](#linear-groups). The
+Greek symbols are understood as well:
+
+```python
+>>> dinfh = PointGroup('D∞h')         # or PointGroup('Dinfh')
+>>> pi_u = dinfh('Πu')                # the same irrep as dinfh.pi_u and dinfh.e1u
+>>> print(pi_u, pi_u.greek, pi_u.irrep)
+e1u Πu (2, '2cos(φ)', 0, -2, '2cos(φ)', 0)
+>>> print(*(dinfh('Πg') * pi_u))
+a1u a2u e2u
+
+```
+
+Two electrons in a πg orbital, as in the ground state configuration of O2, give states
+with these spatial symmetries:
+
+```python
+>>> print(*(irrep.greek for irrep in dinfh.pi_g ** 2))
+Σg+ Σg− Δg
+
+```
+
+When a linear AB2 molecule is bent, its symmetry is lowered to C2v, whose C2 axis is
+perpendicular to the axis of the linear molecule. With the bent molecule in the yz plane of
+C2v, that axis becomes y:
+
+```python
+>>> bent = ((1, 0, 0), (0, 1, 0))     # z and x of C2v in the frame of D∞h, whose axis is z
+>>> for symbol in ('Σg+', 'Σu+', 'Πg', 'Πu'):
+...     print(symbol, '->', *dinfh(symbol).lower(c2v, bent))
+Σg+ -> a1
+Σu+ -> b2
+Πg -> a2 b2
+Πu -> a1 b1
+
+```
+
 ### Symmetry operations
 
 ```python
@@ -345,6 +385,19 @@ The canonical order of the irreps is the row order of the character table: g bef
 (′ before ″), then A, B, E, T, G, H, then by subscript, then `a` before `b`. It starts with
 the totally symmetric irrep. Every list returned by molsym is sorted in this order.
 
+### Linear groups
+
+The axis of C∞v and D∞h is z. Their classes are E, 2C(φ), ∞σv, and E, 2C(φ), ∞C2′, i, 2S(φ),
+∞σv, where C(φ) and S(φ) stand for the rotations and improper rotations by any angle φ
+about z, and C2′ for the C2 axes perpendicular to z.
+
+The irreps are named like those of the finite groups, so that the symbols are attribute
+names: `a1` is Σ+, `a2` is Σ−, symmetric and antisymmetric under σv, and `e1`, `e2`, `e3`, …
+are Π, Δ, Φ, …; a rotation by φ about z has the character 2cos(kφ) in `e`k. In D∞h, `g` or `u` follows: `a1g` is Σg+, `e1u`
+is Πu. Lookup also accepts the Greek letters Σ, Π, Δ, Φ and Γ or their names: `'Σg+'`,
+`'Σ+g'`, `'sigma_g_plus'`, `'Πu'`, `'pi_u'`. `x.greek` gives the Greek symbol of an irrep.
+Their canonical order is g before u, then Σ+, Σ−, Π, Δ, ….
+
 ### Symmetry operations
 
 - C_n^k is a rotation by 2πk/n following the right-hand rule (counterclockwise when looking
@@ -362,6 +415,8 @@ the totally symmetric irrep. Every list returned by molsym is sorted in this ord
 `pointgroup.py`). They generate the multiplication table of the group. Its classes are
 labelled and ordered by the rules above, the characters are derived with Dixon's method
 [[4]](#literature) (`character_table.py`), and the Mulliken symbols are read from the characters.
+The linear groups are infinite and have their irreps, characters and products in closed
+form instead (`linear.py`).
 
 **Exactness.** No floating point number decides whether two things are equal.
 
@@ -420,6 +475,25 @@ use), and for more than 1000 operations; `TypeError` if `n` is missing or not an
 An `orientation` is a pair of vectors `(z_to, x_to)`: the directions in the frame of the
 group that the z and x axes of the subgroup point to. They must be perpendicular and need
 not be normalized. Without it, both groups are in their standard orientation.
+
+`PointGroup('C∞v')` and `PointGroup('D∞h')` (or `'Cinfv'`, `'Dinfh'`) are linear point groups.
+They have infinitely many operations and irreps, which changes these members:
+
+| Member                                             | Meaning for C∞v and D∞h                                                                               |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pg.e7u`, `pg('Πu')`, `pg.irrep('pi_u')`           | Any irrep, by its Mulliken or Greek symbol, see [Linear groups](#linear-groups).                      |
+| `pg.irreps(kmax=3)`                                | List of the irreps up to `e`kmax, in canonical order.                                                 |
+| `pg.elements`                                      | The irreps up to Φ (k = 3) only.                                                                      |
+| `pg.classes`                                       | The labels of the classes, as strings.                                                                |
+| `pg.order`, `pg.symop_multiplicity`                | Infinity, and `(1, 2, inf)` or `(1, 2, inf, 1, 2, inf)`.                                              |
+| `pg.correlation(subgroup, orientation=None, kmax=3)` | For the irreps up to `e`kmax.                                                                       |
+| `pg.orientations(subgroup)`                        | The z axis of the subgroup along the axis, or perpendicular to it with its x or y axis along the axis. |
+| `pg.operations`, `pg.generators`                   | Not available: `ValueError`.                                                                          |
+| `pg.reduce(characters)`                            | Not available: `NotImplementedError`. Lower the irreps to a finite subgroup instead.                  |
+
+Their irreps have the additional members `x.k` (0 for Σ, 1 for Π, …), `x.sign` (1 or −1 for
+Σ+ and Σ−, else 0), `x.parity` (1 for g, −1 for u, 0 in C∞v) and `x.greek`. Their characters `x.irrep` contain
+text like `'2cos(2φ)'` for the classes 2C(φ) and 2S(φ).
 
 ### IrreducibleRepresentation
 
@@ -501,6 +575,7 @@ each of these point groups (`molsym/named_groups.py`):
 | Dnd                     | `D2d`, `D3d`, `D4d`, `D5d`, `D6d`      |
 | Sn                      | `S4`, `S6`, `S8`                       |
 | Cubic and icosahedral   | `T`, `Td`, `Th`, `O`, `Oh`, `I`, `Ih`  |
+| Linear (C∞v, D∞h)       | `Cinfv`, `Dinfh`                       |
 
 `from molsym import *` does not give `T`, `O` and `I`, whose names are too short to be
 imported unasked: use `from molsym import T, O, I`. All other point groups are made with
@@ -508,7 +583,9 @@ imported unasked: use `from molsym import T, O, I`. All other point groups are m
 
 ## Limitations
 
-- Linear groups (C∞v, D∞h) and double groups are not supported.
+- Double groups are not supported.
+- The linear groups C∞v and D∞h have no list of operations, and a representation of them
+  cannot be reduced from its characters: lower their irreps to a finite subgroup instead.
 - molsym does not find the point group of a molecule from its coordinates.
 - Point groups can have up to 1000 symmetry operations (n ≤ 250 for Dnh and Dnd). Large
   ones take long to derive: D24h (96 operations) about 0.2 seconds, D48h (192 operations)
@@ -532,6 +609,7 @@ pytest --cov    # with line and branch coverage report
 | `molsym/pointgroup.py`         | `PointGroup`, `IrreducibleRepresentation`, `ConjugacyClass`; generators of the groups, classes and their labels, subgroups |
 | `molsym/character_table.py`    | Dixon's method and the Mulliken symbols                                                                                    |
 | `molsym/named_groups.py`       | The named classes                                                                                                          |
+| `molsym/linear.py`             | The linear point groups C∞v and D∞h                                                                                        |
 | `molsym/exact.py`              | Symmetry operations in exact arithmetic                                                                                    |
 | `molsym/symmetry_operation.py` | `SymmetryOperation`                                                                                                        |
 
@@ -544,7 +622,9 @@ benzene σ and π orbitals from 3×3 matrices of the symmetry operations and red
 `tests/test_derivation.py` checks the derivation directly from generators, from Ci to Ih,
 `tests/test_cubic.py` the irreps of x, y, z, rotations and d orbitals in the cubic groups,
 `tests/test_families.py` the families for a range of n, `tests/test_lowering.py` subgroups
-and orientations, and `tests/test_exact.py` the exact operations against their matrices.
+and orientations, `tests/test_exact.py` the exact operations against their matrices, and
+`tests/test_linear.py` the lowering of the linear groups against characters computed from
+matrices.
 
 ## License
 
