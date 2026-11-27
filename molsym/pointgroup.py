@@ -38,6 +38,7 @@ from operator import mul
 from types import MappingProxyType
 import re
 
+from molsym.character_table import characters, mulliken_table
 from molsym.symmetry_operation import SymmetryOperation
 
 __all__ = [
@@ -80,7 +81,8 @@ _LOW_N_EQUIVALENTS = {
 # --- point group definitions -----------------------------------------------------------
 #
 # Each point group is defined by its generators and by the order of its classes, which is
-# the column order of its character table. Both follow G. Katzer's character tables:
+# the column order of its character table. Its irreps and their characters are derived from
+# the classes (see molsym.character_table). The axes follow G. Katzer's character tables:
 # z is the principal axis, C2' axes and σv planes contain the x axis, C2'' axes and σd
 # planes the y axis. Each class is given by its label and one of its operations, which
 # becomes the representative of the class.
@@ -110,50 +112,6 @@ _DEFINITIONS = {
          ('C2′', _C(_X, 2)), ('C2″', _C(_Y, 2)), ('i', _I), ('S6', _S(_Z, 6)), ('S3', _S(_Z, 3)),
          ('σh', _SIGMA(_Z)), ('σv', _SIGMA(_Y)), ('σd', _SIGMA(_X)))),
 }
-
-# Characters of the irreducible representations, one per class in the order defined above.
-# The totally symmetric irrep must always be the first one.
-_CHARACTER_TABLES = {
-    ('cn', 1): {
-        'a':   (1,),
-    },
-    ('cnv', 2): {
-        'a1':  (1, 1, 1, 1),
-        'a2':  (1, 1,-1,-1),
-        'b1':  (1,-1, 1,-1),
-        'b2':  (1,-1,-1, 1),
-    },
-    ('dn', 3): {
-        'a1':  (1, 1, 1),
-        'a2':  (1, 1,-1),
-        'e':   (2,-1, 0),
-    },
-    ('dnh', 2): {
-        'ag':  (1, 1, 1, 1, 1, 1, 1, 1),
-        'b1g': (1, 1,-1,-1, 1, 1,-1,-1),
-        'b2g': (1,-1,-1, 1, 1,-1, 1,-1),
-        'b3g': (1,-1, 1,-1, 1,-1,-1, 1),
-        'au':  (1, 1, 1, 1,-1,-1,-1,-1),
-        'b1u': (1, 1,-1,-1,-1,-1, 1, 1),
-        'b2u': (1,-1,-1, 1,-1, 1,-1, 1),
-        'b3u': (1,-1, 1,-1,-1, 1, 1,-1),
-    },
-    ('dnh', 6): {
-        'a1g': (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-        'a2g': (1, 1, 1, 1,-1,-1, 1, 1, 1, 1,-1,-1),
-        'b1g': (1,-1, 1,-1, 1,-1, 1, 1,-1,-1,-1, 1),
-        'b2g': (1,-1, 1,-1,-1, 1, 1, 1,-1,-1, 1,-1),
-        'e1g': (2, 1,-1,-2, 0, 0, 2,-1, 1,-2, 0, 0),
-        'e2g': (2,-1,-1, 2, 0, 0, 2,-1,-1, 2, 0, 0),
-        'a1u': (1, 1, 1, 1, 1, 1,-1,-1,-1,-1,-1,-1),
-        'a2u': (1, 1, 1, 1,-1,-1,-1,-1,-1,-1, 1, 1),
-        'b1u': (1,-1, 1,-1, 1,-1,-1,-1, 1, 1, 1,-1),
-        'b2u': (1,-1, 1,-1,-1, 1,-1,-1, 1, 1,-1, 1),
-        'e1u': (2, 1,-1,-2, 0, 0,-2, 1,-1, 2, 0, 0),
-        'e2u': (2,-1,-1, 2, 0, 0,-2, 1, 1,-2, 0, 0),
-    },
-}
-
 
 class ConjugacyClass(object):
     """
@@ -256,11 +214,17 @@ def _label_classes(classes, spec):
 
 @lru_cache(maxsize=None)
 def _generate(key):
-    """Generators, operations and classes of the point group `key` = (family, n)."""
+    """
+    Generators, operations, classes and character table of the point group `key` = (family, n).
+    The character table is a tuple of (Mulliken symbol, characters), in canonical order.
+    """
     generators, spec = _DEFINITIONS[key]
     classes = _label_classes(_conjugacy_classes(_closure(generators)), spec)
     operations = tuple(op for c in classes for op in c)
-    return tuple(generators), operations, classes
+    table = mulliken_table(classes, characters(classes))
+    if not all(isinstance(x, int) for _, irrep in table for x in irrep):
+        raise NotImplementedError('point groups with non-integer characters are not supported yet')
+    return tuple(generators), operations, classes, table
 
 
 class PointGroup(object):
@@ -312,8 +276,8 @@ class PointGroup(object):
         if key not in _DEFINITIONS:
             raise ValueError('point group {} is not implemented'.format(self))
         # read-only view: the irreps define the group and must not change after construction
-        self.elements = MappingProxyType({symbol: IrreducibleRepresentation(self, characters)
-                                          for symbol, characters in _CHARACTER_TABLES[key].items()})
+        self.elements = MappingProxyType({symbol: IrreducibleRepresentation(self, irrep)
+                                          for symbol, irrep in _generate(key)[3]})
         self._symbols = {irrep: symbol for symbol, irrep in self.elements.items()}
         # canonical position of each irrep in the character table, used for sorting
         self._rank = {irrep: i for i, irrep in enumerate(self.elements.values())}

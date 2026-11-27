@@ -137,11 +137,11 @@ def test_generation_is_cached():
     assert PointGroup('D6h').operations is PointGroup('Dnh', n=6).operations
 
 
-def test_definitions_and_tables_agree():
-    assert pointgroup._DEFINITIONS.keys() == pointgroup._CHARACTER_TABLES.keys()
-    for key, table in pointgroup._CHARACTER_TABLES.items():
-        n_classes = len(pointgroup._DEFINITIONS[key][1])
-        assert all(len(chars) == n_classes for chars in table.values()), key
+def test_character_tables_have_one_column_per_class():
+    for key, (_, spec) in pointgroup._DEFINITIONS.items():
+        table = pointgroup._generate(key)[3]
+        assert len(table) == len(spec), key  # as many irreps as classes
+        assert all(len(irrep) == len(spec) for _, irrep in table), key
 
 
 # --- ConjugacyClass ----------------------------------------------------------------

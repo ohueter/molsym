@@ -8,8 +8,8 @@ Currently supported point groups:
 C1, C2v, D3, D2h, D6h.
 
 Additional point groups can be added in `pointgroup.py`: their generators and class order
-go into `_DEFINITIONS`, their character table into `_CHARACTER_TABLES`.
-Only point groups with real characters are supported for now.
+go into `_DEFINITIONS`. Their irreps, characters and Mulliken symbols are derived from
+the classes. Only point groups with integer characters are supported for now.
 
 Installation and tests
 ----------------------
@@ -23,9 +23,10 @@ pytest --cov    # with line and branch coverage report
 
 Conventions
 -----------
-**Character tables** are those of
-[Gernot Katzer](http://www.gernot-katzers-spice-pages.com/character_tables/):
-the same irreps, characters, column order and axis conventions.
+**Character tables** are derived from the classes of symmetry operations with Dixon's
+method (exact, in modular arithmetic; `molsym/character_table.py`). They reproduce the tables of
+[Gernot Katzer](http://www.gernot-katzers-spice-pages.com/character_tables/), whose
+column order and axis conventions molsym uses.
 
 **Axes**: z is the principal axis. C2′ axes and σv planes contain the x axis,
 C2″ axes and σd planes contain the y axis.
@@ -68,8 +69,19 @@ The dimension of an irrep is its character under E (`IrreducibleRepresentation.d
 
 **Irreps** are named by lowercase Mulliken symbols (`a1g`, `e2u`, …); lookup by attribute
 (`d6h.e1g`), call (`d6h('e1g')`) or named class (`D6h('e1g')`) is case-insensitive.
-Their canonical order is the row order of the character table, starting with the totally
-symmetric irrep (`PointGroup.ts`). Every list returned by molsym is sorted in this order.
+The symbols follow Mulliken's rules (J. Chem. Phys. 23, 1997 (1955)), decided by the
+characters under these operations:
+* A, B: symmetric or antisymmetric under the principal rotation C_n(z); in groups with
+  S_2n(z) but not i (S4, D2d, D4d, …) under S_2n. E is two-dimensional.
+* D2, D2h: B1, B2, B3 are symmetric under C2(z), C2(y), C2(x).
+* Subscripts 1, 2 of A and B: symmetric or antisymmetric under C2(x) (C2′), or if there is
+  none, under σ(xz) (σv). E_k, if there are several E: the principal rotation (C_n or
+  S_2n) of order m acts on it as a rotation by 2πk/m.
+* g, u: symmetric or antisymmetric under i; without i, ′ and ″ under σh.
+
+Their canonical order is the row order of the character table: g before u (′ before ″),
+then A, B, E, then by subscript. It starts with the totally symmetric irrep
+(`PointGroup.ts`). Every list returned by molsym is sorted in this order.
 
 **Operations**:
 * `x * y` is the direct product. It is a single irrep if at least one factor is
@@ -106,12 +118,17 @@ S4(z)
 
 ```
 
-These conventions are checked by `tests/test_character_tables.py`, which derives
-characters of x, y, z, rotations and the benzene σ and π orbitals from 3×3 matrices
-of the symmetry operations and reduces them.
+These conventions are checked by `tests/test_character_tables.py`, which compares the
+derived tables with Katzer's, derives characters of x, y, z, rotations and the benzene σ
+and π orbitals from 3×3 matrices of the symmetry operations and reduces them.
+`tests/test_derivation.py` checks the derivation also for groups molsym does not define
+yet, from Ci to Ih.
 
 Resources used for creating this package:
 * J.M. Hollas, "Symmetry in Molecules," Chapman&Hall, London (1972)
+* J.D. Dixon, "High speed computation of group characters," Numer. Math. 10, 446 (1967)
+* R.S. Mulliken, "Report on Notation for the Spectra of Polyatomic Molecules,"
+  J. Chem. Phys. 23, 1997 (1955)
 * [Gernot Katzer, "Character Tables for Point Groups used in Chemistry"](http://www.gernot-katzers-spice-pages.com/character_tables/)
 
 
@@ -152,14 +169,11 @@ a1g b1g b2g e1g e1g e1g e2u
 TODO / Backlog
 --------------
     * `PointGroup`:
-        * derive the irreps and character tables from the generated classes
-          (instead of `_CHARACTER_TABLES`)
+        * point groups with irrational characters (eg. C5v, D5h): `PointGroup.reduce`
+          with floating-point characters
 
     * `IrreducibleRepresentation`:
-        * implement correct Mulliken symbols:
-            1-dimensional characters `A` und `B`
-            2-dimensional charakters `E`
-            3-, 4-, 5-dimensional charakters `T`, `G`, `H`
+        * Mulliken symbols for the cubic and icosahedral groups (`T`, `G`, `H`)
         * lowering of symmetry when multiplied with an irrep from a different point group, if possible.
         * complex characters (e.g. C3, C4h): complex conjugate in `PointGroup.reduce`,
           and handling of separably degenerate E pairs

@@ -7,7 +7,7 @@ Correctness tests for the character tables, independent of how they are stored.
   orbitals) from geometry and check them against the textbook irreps.
 * PRODUCTS are hand-written direct product tables; groups with inversion are built as
   G x Ci from the table of the rotational subgroup G and the g/u parity rule.
-* CHARACTERS pins the tables themselves, so that any edit shows up as a test failure.
+* CHARACTERS holds G. Katzer's tables: the derived tables must reproduce them exactly.
 """
 import itertools
 from collections import Counter
@@ -396,6 +396,7 @@ def test_pinned_character_table(name):
     pg = PointGroup(name)
     # same irreps, same canonical order, same characters
     assert [(s, x.irrep) for s, x in pg.elements.items()] == list(CHARACTERS[name].items())
+    assert all(type(x) is int for irrep in pg.elements.values() for x in irrep.irrep)
     assert len(CLASSES[name]) == len(pg.symop_multiplicity)
     assert pg.order == sum(pg.symop_multiplicity)
 
