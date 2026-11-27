@@ -217,8 +217,8 @@ class LinearPointGroup(PointGroup):
 
     def reduce(self, characters):
         raise NotImplementedError(
-            'a representation of {} cannot be reduced from a tuple of characters: '
-            'lower its irreps to a finite subgroup, eg. D2h, instead'.format(self))
+            'reducing a representation of {} is not implemented: its characters depend on the angle φ '
+            'of the rotations and cannot be given as a tuple of numbers, see the Outlook in the README'.format(self))
 
     def _product(self, a, b):
         """The irreps in the direct product of two irreps: E_j × E_k = E_|j-k| + E_(j+k), with Σ+ + Σ− for E_0."""

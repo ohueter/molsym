@@ -66,7 +66,7 @@ def test_infinite_properties(cinfv, dinfh):
             group.operations
         with pytest.raises(ValueError, match='infinitely many symmetry operations'):
             group.generators
-        with pytest.raises(NotImplementedError, match='lower its irreps to a finite subgroup'):
+        with pytest.raises(NotImplementedError, match='is not implemented: its characters depend on the angle φ'):
             group.reduce((1, 1, 1))
 
 
