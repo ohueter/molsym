@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "molsym"
+version = "0.1"
+description = "Analytic point group algebra for molecular symmetry operations."
+readme = "README.md"
+authors = [{ name = "Ole Hüter" }]
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+dependencies = []
+keywords = [
+    "molecule", "symmetry", "operation", "point group", "group theory",
+    "representation", "irreducible", "reducible", "character", "Mulliken",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/ohueter/molsym"
+
+[tool.setuptools]
+packages = ["molsym"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "molsym"]
+addopts = "--doctest-modules"
+pythonpath = ["."]

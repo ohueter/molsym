@@ -8,3 +8,7 @@ __pycache__
 .Trashes
 ehthumbs.db
 Thumbs.db
+.pytest_cache
+.venv
+build
+dist

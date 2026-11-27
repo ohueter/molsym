@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-# -*- encoding: utf-8 -*-
 """
 Molecular symmetry point group and irreducible representation objects.
 
@@ -34,12 +32,16 @@ Examples
     a1g b1g b2g e1g e1g e1g e2u
 """
 
-from __future__ import division
-from bidict import FrozenOrderedBidict
-from collections import Iterable
+from collections.abc import Iterable
 from functools import reduce, total_ordering
 from operator import mul
+from types import MappingProxyType
 import re
+
+__all__ = [
+    'PointGroup', 'IrreducibleRepresentation',
+    'C1', 'C2v', 'D3', 'D2h', 'D6h',
+]
 
 
 def flatten(items):
@@ -79,8 +81,8 @@ class PointGroup(object):
 
     Raises
     ------
-        AttributeError
-            If an invalid point group is specified.
+        ValueError
+            If the point group is unknown or not (yet) implemented.
 
     Examples
     --------
@@ -90,7 +92,7 @@ class PointGroup(object):
         >>> print(d2h('b2g'))
         b2g
     """
-    def __init__(self, pg='c', n=1):
+    def __init__(self, pg='C1', n=1):
         pg = pg.lower()
         if pg.isalpha():
             self.pg = pg
@@ -98,9 +100,20 @@ class PointGroup(object):
         else:
             # if pg contains numbers, ignore n and parse pg as specific point group
             regexp_digit = r'\d+'
-            self.n = int(re.search(regexp_digit, pg).group())
+            match = re.search(regexp_digit, pg)
+            if match is None:
+                # eg. linear groups C∞v, D∞h, or an empty name
+                raise ValueError('point group {!r} is not implemented'.format(pg))
+            self.n = int(match.group())
             self.pg = re.sub(regexp_digit, 'n', pg)
         self._set_irreps()
+        if 'elements' not in self.__dict__:
+            raise ValueError('point group {} is not implemented'.format(self))
+        # read-only view: the irreps define the group and must not change after construction
+        self.elements = MappingProxyType(self.elements)
+        self._symbols = {irrep: symbol for symbol, irrep in self.elements.items()}
+        # canonical position of each irrep in the character table, used for sorting
+        self._rank = {irrep: i for i, irrep in enumerate(self.elements.values())}
 
     def __str__(self):
         """Name of the point group."""
@@ -114,7 +127,14 @@ class PointGroup(object):
     def __hash__(self):
         return hash((self.pg, self.n))
 
+    def __reduce__(self):
+        # copy/pickle by rebuilding the group from its name; its state holds
+        # self-referencing irreps that cannot be restored attribute by attribute
+        return (self.__class__, (self.pg, self.n))
+
     def __eq__(self, other):
+        if not isinstance(other, PointGroup):
+            return NotImplemented
         return self.pg == other.pg and self.n == other.n
 
     def __getattr__(self, symbol):
@@ -142,11 +162,16 @@ class PointGroup(object):
             >>> print(d2h.b1g)
             b1g
         """
-        symbol = symbol.lower()
-        if symbol in self.elements:
-            return self.irrep(symbol)
-        else:
-            raise AttributeError('character "{}" does not exist in point group {}'.format(symbol, str(self)))
+        # __getattr__ is only called for attributes that do not exist. Read `elements`
+        # via __dict__ so that a missing table (half-constructed object, copy, pickle)
+        # raises AttributeError instead of recursing into __getattr__ forever.
+        elements = self.__dict__.get('elements')
+        if elements is None or symbol.startswith('_'):
+            raise AttributeError('{!r} object has no attribute {!r}'.format(type(self).__name__, symbol))
+        try:
+            return elements[symbol.lower()]
+        except KeyError:
+            raise AttributeError('character "{}" does not exist in point group {}'.format(symbol, self)) from None
 
     def __call__(self, symbol):
         """
@@ -170,7 +195,7 @@ class PointGroup(object):
         Example
         -------
             >>> d2h = PointGroup('D2h')
-            >>> print(d2h('b1g')
+            >>> print(d2h('b1g'))
             b1g
         """
         symbol = symbol.lower()
@@ -193,7 +218,7 @@ class PointGroup(object):
             str
                 The Mulliken symbol of ´irrep´.
         """
-        return self.elements.inv[irrep]
+        return self._symbols[irrep]
 
     def irrep(self, symbol):
         """
@@ -213,7 +238,46 @@ class PointGroup(object):
     @property
     def ts(self):
         """Returns the totally symmetric irreducible representation of the point group."""
-        return next(iter(self.elements.inv))
+        return next(iter(self.elements.values()))
+
+    def reduce(self, characters):
+        """
+        Decompose a (reducible) representation into irreducible representations.
+
+        Uses the reduction formula a_i = 1/h * sum_k g_k * chi_i(k) * chi(k), where h is the
+        group order and g_k the number of symmetry operations in class k. Only valid for
+        point groups with real characters.
+
+        Parameters
+        ----------
+            characters : tuple of int
+                Characters of the representation, one per class, in character table order.
+
+        Returns
+        -------
+            list of IrreducibleRepresentation
+                Each irrep repeated according to its multiplicity, in character table order.
+
+        Raises
+        ------
+            ArithmeticError
+                If a multiplicity is not a non-negative integer, i.e. the characters do not
+                describe a representation of this point group.
+
+        Example
+        -------
+            >>> d3 = PointGroup('D3')
+            >>> print(*d3.reduce((4, -2, 0)))
+            e e
+        """
+        result = []
+        for irrep in self.elements.values():
+            total = sum(g * x * y for g, x, y in zip(self.symop_multiplicity, irrep.irrep, characters))
+            multiplicity, remainder = divmod(total, self.order)
+            if remainder or multiplicity < 0:
+                raise ArithmeticError('characters {} are not a representation of point group {}'.format(characters, self))
+            result.extend([irrep] * multiplicity)
+        return result
 
     def _set_irreps(self):
         """Sets the irreducible representations of the point group."""
@@ -222,7 +286,7 @@ class PointGroup(object):
             if self.n == 1:
                 # C1
                 a = IrreducibleRepresentation(self, (1,))
-                self.elements = FrozenOrderedBidict({ 'a': a })
+                self.elements = {'a': a}
                 # besser: dimensions?
                 self.symop_multiplicity = (1,)
                 self.order = 1
@@ -234,7 +298,7 @@ class PointGroup(object):
                 a2 = IrreducibleRepresentation(self, (1, 1,-1,-1))
                 b1 = IrreducibleRepresentation(self, (1,-1, 1,-1))
                 b2 = IrreducibleRepresentation(self, (1,-1,-1, 1))
-                self.elements = FrozenOrderedBidict({ 'a1': a1, 'a2': a2, 'b1': b1, 'b2': b2 })
+                self.elements = {'a1': a1, 'a2': a2, 'b1': b1, 'b2': b2}
                 self.symop_multiplicity = (1, 1, 1, 1)
                 self.order = 4
 
@@ -244,7 +308,7 @@ class PointGroup(object):
                 a1 = IrreducibleRepresentation(self, (1, 1, 1))
                 a2 = IrreducibleRepresentation(self, (1, 1,-1))
                 e =  IrreducibleRepresentation(self, (2,-1, 0), degenerate=True)
-                self.elements = FrozenOrderedBidict({ 'a1': a1, 'a2': a2, 'e': e })
+                self.elements = {'a1': a1, 'a2': a2, 'e': e}
                 self.symop_multiplicity = (1, 2, 3)
                 self.order = 6
 
@@ -259,8 +323,8 @@ class PointGroup(object):
                 b1u = IrreducibleRepresentation(self, (1, 1,-1,-1,-1,-1, 1, 1))
                 b2u = IrreducibleRepresentation(self, (1,-1,-1, 1,-1, 1,-1, 1))
                 b3u = IrreducibleRepresentation(self, (1,-1, 1,-1,-1, 1, 1,-1))
-                self.elements = FrozenOrderedBidict({ 'ag': ag, 'b1g': b1g, 'b2g': b2g, 'b3g': b3g,
-                                                      'au': au, 'b1u': b1u, 'b2u': b2u, 'b3u': b3u })
+                self.elements = {'ag': ag, 'b1g': b1g, 'b2g': b2g, 'b3g': b3g,
+                                 'au': au, 'b1u': b1u, 'b2u': b2u, 'b3u': b3u}
                 self.symop_multiplicity = (1, 1, 1, 1, 1, 1, 1, 1)
                 self.order = 8
 
@@ -278,8 +342,8 @@ class PointGroup(object):
                 b2u = IrreducibleRepresentation(self, (1,-1, 1,-1,-1, 1,-1,-1, 1, 1,-1, 1))
                 e1u = IrreducibleRepresentation(self, (2, 1,-1,-2, 0, 0,-2, 1,-1, 2, 0, 0), degenerate=True)
                 e2u = IrreducibleRepresentation(self, (2,-1,-1, 2, 0, 0,-2, 1, 1,-2, 0, 0), degenerate=True)
-                self.elements = FrozenOrderedBidict({ 'a1g': a1g, 'a2g': a2g, 'b1g': b1g, 'b2g': b2g, 'e1g': e1g, 'e2g': e2g,
-                                                      'a1u': a1u, 'a2u': a2u, 'b1u': b1u, 'b2u': b2u, 'e1u': e1u, 'e2u': e2u })
+                self.elements = {'a1g': a1g, 'a2g': a2g, 'b1g': b1g, 'b2g': b2g, 'e1g': e1g, 'e2g': e2g,
+                                 'a1u': a1u, 'a2u': a2u, 'b1u': b1u, 'b2u': b2u, 'e1u': e1u, 'e2u': e2u}
                 self.symop_multiplicity = (1, 2, 2, 1, 3, 3, 1, 2, 2, 1, 3, 3)
                 self.order = 24
 
@@ -338,28 +402,27 @@ class IrreducibleRepresentation(object):
 
         Raises
         ------
-            NotImplemented
+            NotImplementedError
                 If the irreducible representations are elements of different point groups.
             TypeError
                 If a parameter with type other than (list of) IrreducibleRepresentation is passed.
 
         Example
         -------
+            >>> d3 = PointGroup('D3')
+            >>> print(d3.a2 * d3.e)
+            e
+            >>> print(*(d3.e * d3.e))
+            a1 a2 e
         """
         if isinstance(other, IrreducibleRepresentation):
-            if self.pg == other.pg:
-                product = self._irrep_product(other)
-                if self.degenerate and other.degenerate:
-                    # The product of two degenerate irrep's is a reducible representation
-                    # int() weg, dafür // -> from future import division
-                    # eleganter als skalarprodukt schreibbar?
-                    ai = [int(1/self.pg.order * sum([i*j*k for i,j,k in zip(self.pg.symop_multiplicity, irrep.irrep, product)])) for irrep in self.pg.elements.values()]
-                    product_irreps = [irrep for a, irrep in zip(ai, self.pg.elements.values()) if a != 0]
-                    return product_irreps
-                else:
-                    return IrreducibleRepresentation(pg=self.pg, irrep=product, degenerate=(self.degenerate or other.degenerate))
+            self._check_same_group(other)
+            product = self._irrep_product(other)
+            if self.degenerate and other.degenerate:
+                # The product of two degenerate irrep's is a reducible representation
+                return self.pg.reduce(product)
             else:
-                raise NotImplementedError('no automatic lowering of symmetry: cannot multiply irreps of non-identical point groups {} and {}.'.format(self.pg, other.pg))
+                return IrreducibleRepresentation(pg=self.pg, irrep=product, degenerate=(self.degenerate or other.degenerate))
         elif isinstance(other, list):
             # besser: self * list_product(other) = self * reduce(mul, other)
             # was der konvention entspricht, dass in a x (b x c) die klammer zuerst ausgerechnet wird
@@ -367,35 +430,54 @@ class IrreducibleRepresentation(object):
             all_products.sort()
             return all_products
         else:
-            raise TypeError('IrreducibleRepresentation can only be multiplied with (list of) IrreducibleRepresentation')
+            return NotImplemented
 
     def __rmul__(self, other):
         if isinstance(other, list):
             return self * other
+        return NotImplemented
 
     def __add__(self, other):
         """Addition of two irreducible representations gives a list of IrreducibleRepresentation."""
         if isinstance(other, list):
             irrep_list = [self] + other
-        else:
+        elif isinstance(other, IrreducibleRepresentation):
             irrep_list = [self, other]
+        else:
+            return NotImplemented
+        for irrep in irrep_list:
+            self._check_same_group(irrep)
         irrep_list.sort()
         return irrep_list
 
     def __radd__(self, other):
         if isinstance(other, list):
-            irrep_list = other + [self]
-            irrep_list.sort()
-            return irrep_list
+            return self + other
+        return NotImplemented
 
-    def __pow__(self, other):
-        if isinstance(other, int):
-            if other < 2:
-                return self
-            else:
-                return reduce(mul, [self] * other)
-        else:
-            raise ValueError('IrreducibleRepresentation() can only be raised to scalar of type <int>')
+    def __pow__(self, exponent):
+        """
+        Repeated direct product. The zeroth power is the totally symmetric irrep.
+
+        Example
+        -------
+            >>> d2h = PointGroup('D2h')
+            >>> print(d2h.b2g**0, d2h.b2g**1, d2h.b2g**2)
+            ag b2g ag
+        """
+        if not isinstance(exponent, int) or isinstance(exponent, bool):
+            return NotImplemented
+        if exponent < 0:
+            raise ValueError('negative powers of an IrreducibleRepresentation are not defined')
+        if exponent == 0:
+            return self.pg.ts
+        return reduce(mul, [self] * exponent)
+
+    def _check_same_group(self, other):
+        if not isinstance(other, IrreducibleRepresentation):
+            raise TypeError('expected IrreducibleRepresentation, got {}'.format(type(other).__name__))
+        if self.pg != other.pg:
+            raise NotImplementedError('no automatic lowering of symmetry: cannot combine irreps of non-identical point groups {} and {}.'.format(self.pg, other.pg))
 
     def __str__(self):
         return self.pg.symbol(self)
@@ -407,18 +489,16 @@ class IrreducibleRepresentation(object):
         return hash((self.pg, self.irrep))
 
     def __eq__(self, other):
-        if isinstance(other, IrreducibleRepresentation):
-            return self.pg == other.pg and self.irrep == other.irrep
+        if not isinstance(other, IrreducibleRepresentation):
+            return NotImplemented
+        return self.pg == other.pg and self.irrep == other.irrep
 
     def __lt__(self, other):
         """The order of the elements of a point group is only dictated by the canonical convention.
-        It is therefore looked up from the point group's ordered dictionary of its elements."""
-        if isinstance(other, IrreducibleRepresentation):
-            for irrep in self.pg.elements.values():
-                if irrep == self:
-                    return True
-                elif irrep == other:
-                    return False
+        It is therefore looked up from the irreps' position in the point group's character table."""
+        if not isinstance(other, IrreducibleRepresentation) or self.pg != other.pg:
+            return NotImplemented
+        return self.pg._rank[self] < self.pg._rank[other]
 
     def __len__(self):
         return 1
@@ -477,6 +557,9 @@ class PointGroupABC(PointGroup):
 
     def __repr__(self):
         return '{}()'.format(self.__class__.__name__)
+
+    def __reduce__(self):
+        return (self.__class__, ())
 
 
 # Shorthands to the PointGroup object via named point group classes

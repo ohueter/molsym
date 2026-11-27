@@ -8,6 +8,16 @@ Currently supported point groups:
 C1, C2v, D3, D2h, D6h.
 
 Additional point groups can be easily added in `pointgroup.py`.
+Only point groups with real characters are supported for now.
+
+Installation and tests
+----------------------
+molsym needs Python 3.9 or newer and has no runtime dependencies.
+
+```bash
+pip install -e '.[test]'
+pytest
+```
 
 Resources used for creating this package:
 * J.M. Hollas, "Symmetry in Molecules," Chapman&Hall, London (1972)
@@ -17,6 +27,7 @@ Resources used for creating this package:
 Examples
 --------
 ```python
+>>> from molsym import *
 >>> d2h = D2h()
 >>> print(repr(d2h))
 D2h()
@@ -44,21 +55,15 @@ a1g a2g e2g
 >>> product = d6h.e2u + d6h.e1g * d6h.e2u * d6h.e2u + d6h.a1g
 >>> print(*(str(x) for x in product))
 a1g b1g b2g e1g e1g e1g e2u
-````
+```
 
 TODO / Backlog
 --------------
-    * General:
-        * add __all__ = [...]
-        * unit tests
-
     * `PointGroup`:
         * implement comparison methods by group order and self.n
               x.__lt__(y), x<=y calls x.__le__(y), x==y calls x.__eq__(y), x!=y calls x.__ne__(y),
               x>y calls x.__gt__(y), and x>=y calls x.__ge__(y).
-        * add attribute to return totally symmetric irrep
         * in __init__:
-              * raise AttributeError if pg invalid
               * check lower bound for n depending on point group
         * generate irreps and character table from the generating symmetry operations
 
@@ -72,6 +77,8 @@ TODO / Backlog
             2-dimensional charakters `E`
             3-, 4-, 5-dimensional charakters `T`, `G`, `H`
         * lowering of symmetry when multiplied with an irrep from a different point group, if possible.
+        * complex characters (e.g. C3, C4h): complex conjugate in `PointGroup.reduce`,
+          and handling of separably degenerate E pairs
 
     * `SymmetryOperation` class
         * analytic implementation of symmetry operation application
