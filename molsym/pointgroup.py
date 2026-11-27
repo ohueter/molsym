@@ -198,8 +198,10 @@ class PointGroup(object):
             >>> print(d2h('b1g'))
             b1g
         """
-        symbol = symbol.lower()
-        return self.irrep(symbol)
+        try:
+            return self.irrep(symbol.lower())
+        except KeyError:
+            raise AttributeError('character "{}" does not exist in point group {}'.format(symbol, self)) from None
 
     # def __iter__(self):
     #     yield from self.elements.values()
@@ -260,6 +262,8 @@ class PointGroup(object):
 
         Raises
         ------
+            ValueError
+                If the number of characters does not match the number of classes.
             ArithmeticError
                 If a multiplicity is not a non-negative integer, i.e. the characters do not
                 describe a representation of this point group.
@@ -270,6 +274,10 @@ class PointGroup(object):
             >>> print(*d3.reduce((4, -2, 0)))
             e e
         """
+        characters = tuple(characters)
+        if len(characters) != len(self.symop_multiplicity):
+            raise ValueError('point group {} has {} classes, got {} characters'.format(
+                self, len(self.symop_multiplicity), len(characters)))
         result = []
         for irrep in self.elements.values():
             total = sum(g * x * y for g, x, y in zip(self.symop_multiplicity, irrep.irrep, characters))

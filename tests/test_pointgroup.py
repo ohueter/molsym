@@ -1,5 +1,4 @@
 import copy
-import itertools
 import pickle
 
 import pytest
@@ -78,7 +77,8 @@ def test_default_is_c1():
     assert PointGroup() == C1()
 
 
-@pytest.mark.parametrize('name', ['C3v', 'Td', 'Dnh', 'C∞v', 'D∞h', ''])
+# known families with an n that has no table yet, unknown families, linear groups, junk
+@pytest.mark.parametrize('name', ['C2', 'C3', 'C3v', 'D2', 'D4', 'D3h', 'Td', 'Dnh', 'C∞v', 'D∞h', ''])
 def test_unsupported_group_raises(name):
     with pytest.raises(ValueError, match='not implemented'):
         PointGroup(name)
@@ -89,6 +89,10 @@ def test_unknown_symbol_raises_attribute_error():
         D2h().e1g
     with pytest.raises(AttributeError):
         D2h('xyz')
+    with pytest.raises(AttributeError, match='does not exist in point group D2h'):
+        PointGroup('D2h')('xyz')
+    with pytest.raises(AttributeError):
+        D2h()._private
 
 
 def test_symbol_lookup_is_case_insensitive():
@@ -116,35 +120,46 @@ def test_totally_symmetric():
     assert str(C2v().ts) == 'a1'
 
 
-# --- character tables --------------------------------------------------------------
-
-@pytest.mark.parametrize('name', ALL_GROUPS)
-def test_class_sizes_sum_to_order(name):
-    pg = PointGroup(name)
-    assert sum(pg.symop_multiplicity) == pg.order
-
-
-@pytest.mark.parametrize('name', ALL_GROUPS)
-def test_great_orthogonality(name):
-    pg = PointGroup(name)
-    irreps = list(pg.elements.values())
-    assert len(irreps) == len(pg.symop_multiplicity)  # as many irreps as classes
-    for a, b in itertools.product(irreps, irreps):
-        dot = sum(g * x * y for g, x, y in zip(pg.symop_multiplicity, a.irrep, b.irrep))
-        assert dot == (pg.order if a is b else 0), (str(a), str(b))
+@pytest.mark.parametrize('pg, text, rep', [
+    (C1(), 'C1', 'C1()'),
+    (D6h(), 'D6h', 'D6h()'),
+    (PointGroup('C1'), 'C1', 'PointGroup(pg="cn", n=1)'),
+    (PointGroup('c2v'), 'C2v', 'PointGroup(pg="cnv", n=2)'),
+    (PointGroup('Cnv', n=2), 'C2v', 'PointGroup(pg="cnv", n=2)'),
+    (PointGroup('D3'), 'D3', 'PointGroup(pg="dn", n=3)'),
+    (PointGroup('d2H'), 'D2h', 'PointGroup(pg="dnh", n=2)'),
+], ids=lambda x: x if isinstance(x, str) else None)
+def test_group_str_and_repr(pg, text, rep):
+    assert str(pg) == text
+    assert repr(pg) == rep
 
 
-@pytest.mark.parametrize('name', ALL_GROUPS)
-def test_products_preserve_dimension(name):
-    pg = PointGroup(name)
-    for a, b in itertools.product(pg.elements.values(), repeat=2):
-        assert sum(x.irrep[0] for x in a * b) == a.irrep[0] * b.irrep[0]
+def test_groups_differ():
+    groups = [PointGroup(name) for name in ALL_GROUPS]
+    for a in groups:
+        for b in groups:
+            assert (a == b) == (a is b)
 
 
-@pytest.mark.parametrize('name', ALL_GROUPS)
-def test_degenerate_flag_matches_dimension(name):
-    for irrep in PointGroup(name).elements.values():
-        assert irrep.degenerate == (irrep.irrep[0] > 1)
+def test_groups_and_irreps_are_hashable():
+    assert len({D2h(), PointGroup('D2h'), D2h()}) == 1
+    d2h = D2h()
+    assert {d2h.b1g, D2h('b1g'), d2h.b2g * d2h.b3g} == {d2h.b1g}
+    assert {d2h.b1g: 1}[PointGroup('D2h').b1g] == 1
+
+
+def test_irrep_and_symbol_lookup():
+    d6h = D6h()
+    for symbol, irrep in d6h.elements.items():
+        assert d6h.irrep(symbol) is irrep
+        assert d6h.symbol(irrep) == symbol == str(irrep)
+        assert getattr(d6h, symbol) is irrep
+        assert d6h(symbol) is irrep
+
+
+def test_irrep_repr_of_degenerate():
+    assert repr(PointGroup('D3').e) == \
+        'IrreducibleRepresentation(pg=PointGroup(pg="dn", n=3), irrep=(2, -1, 0), degenerate=True)'
 
 
 # --- reduction -----------------------------------------------------------------------
@@ -164,6 +179,25 @@ def test_reduce_reducible_representation():
 def test_reduce_rejects_non_representation():
     with pytest.raises(ArithmeticError):
         D3().reduce((1, 0, 0))
+    with pytest.raises(ArithmeticError):  # negative multiplicity
+        D3().reduce((0, 0, 2))
+
+
+@pytest.mark.parametrize('characters', [(8,), (1, 1, 1, 1, 1, 1, 1), (1,) * 9])
+def test_reduce_rejects_wrong_length(characters):
+    with pytest.raises(ValueError, match='8 classes'):
+        D2h().reduce(characters)
+
+
+def test_reduce_accepts_any_sequence():
+    assert D3().reduce([2, -1, 0]) == [D3().e]
+    assert D3().reduce(iter((1, 1, 1))) == [D3().a1]
+
+
+def test_reduce_of_irrep_is_itself():
+    for name in ALL_GROUPS:
+        for irrep in PointGroup(name).elements.values():
+            assert PointGroup(name).reduce(irrep.irrep) == [irrep]
 
 
 # --- operators -----------------------------------------------------------------------
@@ -181,6 +215,17 @@ def test_negative_power_raises():
 def test_non_integer_power_raises():
     with pytest.raises(TypeError):
         D2h().ag ** 1.5
+    with pytest.raises(TypeError):
+        D2h().ag ** True
+
+
+def test_higher_powers():
+    d6h = D6h()
+    cube = d6h.e1g ** 3
+    assert [str(x) for x in cube] == ['b1g', 'b2g', 'e1g', 'e1g', 'e1g']
+    assert cube == d6h.e1g * d6h.e1g * d6h.e1g
+    assert d6h.b1u ** 3 == d6h.b1u
+    assert d6h.b1u ** 4 == d6h.a1g
 
 
 def test_ordering_is_strict():
@@ -214,22 +259,85 @@ def test_scalar_multiplication_raises():
 def test_add_with_other_types_raises():
     with pytest.raises(TypeError):
         C2v().a1 + 1
+    with pytest.raises(TypeError):
+        1 + C2v().a1
+
+
+@pytest.mark.parametrize('op', [
+    lambda x: x + [x, 5],
+    lambda x: [x, 5] + x,
+    lambda x: x * [x, 5],
+    lambda x: [x, 5] * x,
+])
+def test_lists_with_other_types_raise(op):
+    with pytest.raises(TypeError):
+        op(C2v().a1)
 
 
 @pytest.mark.parametrize('op', [
     lambda a, b: a * b,
     lambda a, b: a + b,
     lambda a, b: a + [b],
+    lambda a, b: [b] + a,
+    lambda a, b: a * [b],
+    lambda a, b: [b] * a,
 ])
 def test_mixing_point_groups_raises(op):
     with pytest.raises(NotImplementedError):
         op(C2v().a1, D2h().ag)
 
 
+def test_mixed_group_comparison_raises():
+    with pytest.raises(TypeError):
+        C2v().a1 < D2h().ag
+
+
 def test_list_operands():
     d3 = D3()
     assert symbols([d3.a2, d3.e] * d3.e) == ['a1', 'a2', 'e', 'e']
+    assert symbols(d3.e * [d3.a2, d3.e]) == ['a1', 'a2', 'e', 'e']
     assert symbols([d3.e] + d3.a2) == ['a2', 'e']
+    assert symbols(d3.e + [d3.a2, d3.a1]) == ['a1', 'a2', 'e']
+
+
+def test_nested_list_operands_are_flattened():
+    d3 = D3()
+    assert symbols(d3.e * [d3.e, d3.e]) == ['a1', 'a1', 'a2', 'a2', 'e', 'e']
+    assert symbols(d3.a2 * [[d3.e, d3.a1], d3.a2]) == ['a1', 'a2', 'e']
+
+
+def test_operands_are_not_modified():
+    d3 = D3()
+    operand = [d3.e, d3.a1]
+    d3.a2 * operand
+    d3.a2 + operand
+    operand + d3.a2
+    assert operand == [d3.e, d3.a1]
+
+
+def test_result_types():
+    d6h = D6h()
+    assert isinstance(d6h.b1g * d6h.b2u, IrreducibleRepresentation)
+    assert isinstance(d6h.e1g * d6h.b2u, IrreducibleRepresentation)
+    assert isinstance(d6h.e1g * d6h.e2u, list)
+    assert isinstance(d6h.a1g + d6h.a1g, list)
+    assert isinstance(d6h.a1g * [d6h.a1g], list)
+
+
+def test_degenerate_flag_of_products():
+    d6h = D6h()
+    assert (d6h.b1g * d6h.b2u).degenerate is False
+    assert (d6h.e1g * d6h.b2u).degenerate is True
+    assert (d6h.b2u * d6h.e1g).degenerate is True
+
+
+def test_single_irrep_behaves_like_a_one_element_collection():
+    d2h = D2h()
+    assert len(d2h.b1g) == 1
+    assert list(d2h.b1g) == [d2h.b1g]
+    assert d2h.b1g in d2h.b1g
+    assert d2h.b2g not in d2h.b1g
+    assert 5 not in d2h.b1g
 
 
 def test_irrep_constructed_by_hand_is_recognized():

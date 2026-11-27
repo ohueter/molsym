@@ -24,7 +24,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "pytest-cov"]
 
 [project.urls]
 Homepage = "https://github.com/ohueter/molsym"
@@ -33,6 +33,13 @@ Homepage = "https://github.com/ohueter/molsym"
 packages = ["molsym"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "molsym"]
-addopts = "--doctest-modules"
+testpaths = ["tests", "molsym", "README.md"]
+addopts = "--doctest-modules --doctest-glob=README.md"
 pythonpath = ["."]
+
+[tool.coverage.run]
+branch = true
+source = ["molsym"]
+
+[tool.coverage.report]
+show_missing = true
