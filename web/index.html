@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>molsym – molecular point groups for Python</title>
+<meta name="description" content="molsym is a Python package for molecular symmetry: point groups and their irreducible representations as objects you can calculate with. With character tables and a Python console that run in your browser.">
+<style>
+  :root {
+    --bg: #f7f8fa; --panel: #ffffff; --text: #1c2330; --muted: #5d6878; --line: #dde2ea;
+    --accent: #1f5fbf; --accent-soft: #e6eefb; --code-bg: #f1f3f7; --error: #b3261e; --ok: #1d7a46;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --serif: "STIX Two Text", "Cambria Math", Cambria, Georgia, serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161d; --panel: #1a2029; --text: #e6eaf0; --muted: #9aa5b5; --line: #2c3542;
+      --accent: #7fb0ff; --accent-soft: #1d2b44; --code-bg: #141a22; --error: #ff8a80; --ok: #6fd39a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main, header .inner { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  header { border-bottom: 1px solid var(--line); background: var(--panel); }
+  header .inner { padding-top: 20px; padding-bottom: 0; }
+  .titlebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 1.9rem; margin: 0; letter-spacing: -0.02em; }
+  .tagline { margin: 2px 0 0; color: var(--muted); font-size: 1.05rem; }
+  #status { font-size: 0.85rem; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  #status.ready { color: var(--ok); }
+  #status.failed { color: var(--error); }
+  nav { display: flex; gap: 4px; margin: 14px -14px 0; overflow-x: auto; }
+  nav button { border: 0; background: none; color: var(--muted); font: inherit; padding: 9px 14px; cursor: pointer;
+               border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  nav button:hover { color: var(--text); }
+  main { padding-top: 24px; padding-bottom: 60px; }
+  section[hidden] { display: none; }
+  h2 { font-size: 1.15rem; margin: 0 0 4px; }
+  h3 { font-size: 1rem; margin: 26px 0 8px; }
+  .lead { color: var(--muted); margin: 0 0 16px; max-width: 70ch; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 18px; }
+  label { display: grid; gap: 3px; font-size: 0.85rem; color: var(--muted); }
+  select, input[type="text"], button.action {
+    font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+  input[type="text"] { width: 9.5em; }
+  button.action { cursor: pointer; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { button.action { color: #0d1420; } }
+  button.action:disabled, select:disabled, input:disabled { opacity: 0.5; cursor: default; }
+  button.plain { font: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--text); padding: 5px 10px; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 12px; text-align: right; white-space: nowrap; }
+  thead th { border-bottom: 2px solid var(--line); font-weight: 600; }
+  tbody th { text-align: left; font-weight: 600; }
+  tbody tr + tr > * { border-top: 1px solid var(--line); }
+  td.name, th.name { text-align: left; font-family: var(--mono); font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+  td.left { text-align: left; }
+  .sym { font-family: var(--serif); font-size: 1.08em; }
+  .sym i { font-style: italic; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--muted); font-size: 0.9rem; margin: 0 0 14px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .functions { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; }
+  .error { color: var(--error); }
+  .note { color: var(--muted); font-size: 0.9rem; }
+  code, pre, .term { font-family: var(--mono); font-size: 0.875rem; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 0; overflow-x: auto; white-space: pre; }
+  .example { margin-bottom: 22px; }
+  .example h3 { margin: 0 0 6px; }
+  .example p { margin: 0 0 10px; color: var(--muted); max-width: 75ch; }
+  .step + .step { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .example .step .note { margin: 0 0 8px; }
+  .result { margin-top: 10px; }
+  .result h4 { margin: 0 0 6px; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .result pre { background: var(--accent-soft); border-color: transparent; border-left: 3px solid var(--accent); border-radius: 4px 8px 8px 4px; }
+  .code { position: relative; }
+  .code pre { padding-right: 48px; }
+  .code button { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+                 background: var(--panel); border: 1px solid var(--line); border-radius: 6px; color: var(--muted); cursor: pointer; }
+  .code button:hover { color: var(--text); border-color: var(--accent); }
+  .code button.done { color: var(--ok); }
+  .code button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .prompt { color: var(--accent); user-select: none; }
+  .term { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; height: 60vh; min-height: 320px;
+          overflow-y: auto; cursor: text; }
+  .term .log { white-space: pre-wrap; word-break: break-word; }
+  .term .line { display: flex; }
+  .term input { flex: 1; border: 0; outline: 0; background: none; color: inherit; font: inherit; padding: 0; min-width: 0; }
+  .term .prompt { white-space: pre; }
+  .term .err { color: var(--error); }
+  footer { color: var(--muted); font-size: 0.85rem; margin-top: 40px; }
+  a { color: var(--accent); }
+  .intro { max-width: 72ch; }
+  .intro h2 { font-size: 1.3rem; margin-bottom: 10px; }
+  .intro p { margin: 0 0 12px; font-size: 1.05rem; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+  a.action, a.plain { text-decoration: none; display: inline-block; }
+  a.action { font-weight: 600; color: #fff; background: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 7px 14px; }
+  a.plain { color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; background: var(--panel); }
+  @media (prefers-color-scheme: dark) { a.action { color: #0d1420; } }
+  .columns { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 26px; }
+  .columns h3, .cards h3 { margin-top: 0; }
+  .features { margin: 0; padding-left: 1.1em; }
+  .features li { margin-bottom: 7px; }
+  .features li:last-child { margin-bottom: 0; }
+  .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  button.card { font: inherit; color: inherit; text-align: left; cursor: pointer; background: var(--panel); border: 1px solid var(--line);
+                border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-start;
+                align-items: flex-start; }
+  button.card:hover { border-color: var(--accent); }
+  button.card b { display: block; color: var(--accent); margin-bottom: 3px; }
+  button.card span { color: var(--muted); font-size: 0.92rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <div class="titlebar">
+      <h1>molsym</h1>
+      <span id="status" role="status">Loading demonstrations…</span>
+    </div>
+    <p class="tagline">Molecular point groups and their irreducible representations for Python.</p>
+    <nav role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="home" aria-selected="true">Home</button>
+      <button role="tab" data-tab="table" aria-selected="false">Character tables</button>
+      <button role="tab" data-tab="lowering" aria-selected="false">Lowering the symmetry</button>
+      <button role="tab" data-tab="examples" aria-selected="false">Examples</button>
+      <button role="tab" data-tab="console" aria-selected="false">Python console</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="tab-home">
+    <div class="intro">
+      <h2>Overview</h2>
+      <p>molsym is a Python package for molecular symmetry. It represents point groups and their irreducible
+        representations as objects that support direct products and direct sums, the reduction of representations, and
+        the correlation of irreducible representations when the symmetry is lowered.</p>
+      <p>Character tables are not stored. Each point group is defined by its generators; its classes, characters and
+        Mulliken symbols are derived from them in exact arithmetic.</p>
+      <p class="links">
+        <a class="action" href="https://github.com/ohueter/molsym">molsym on GitHub</a>
+        <a class="plain" href="https://github.com/ohueter/molsym#readme">Documentation</a>
+      </p>
+    </div>
+
+    <div class="columns">
+      <div class="panel">
+        <h3>Features</h3>
+        <ul class="features">
+          <li><b>Point groups</b>: C1, Cs, Ci; C<i>n</i>, C<i>n</i>v, C<i>n</i>h, D<i>n</i>, D<i>n</i>h, D<i>n</i>d and
+            S<i>n</i> for any <i>n</i>; T, Td, Th, O, Oh, I and Ih; the linear groups C∞v and D∞h.</li>
+          <li><b>Character tables</b> with classes, characters and Mulliken symbols, including irrational and complex
+            characters.</li>
+          <li><b>Algebra of irreps</b>: direct products, direct sums and powers, written as <code>e1g * e2u</code>.</li>
+          <li><b>Reduction</b> of a representation into irreps.</li>
+          <li><b>Lowering of symmetry</b>: correlation tables for all orientations of a subgroup in a group.</li>
+          <li><b>Symmetry operations</b> as objects that can be applied to coordinates, composed and printed.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Example</h3>
+<pre>&gt;&gt;&gt; from molsym import PointGroup
+&gt;&gt;&gt; d6h = PointGroup('D6h')
+
+&gt;&gt;&gt; # direct product of two irreps
+&gt;&gt;&gt; print(*(d6h.e1g * d6h.e2u))
+b1u b2u e1u
+
+&gt;&gt;&gt; # the six p_z orbitals of benzene
+&gt;&gt;&gt; p_z = (6, 0, 0, 0, -2, 0, 0, 0, 0, -6, 2, 0)
+&gt;&gt;&gt; print(*d6h.reduce(p_z))
+b2g e1g a2u e2u
+
+&gt;&gt;&gt; # an octahedral complex distorted to D4h
+&gt;&gt;&gt; oh = PointGroup('Oh')
+&gt;&gt;&gt; print(*oh.t2g.lower(PointGroup('D4h')))
+b2g eg</pre>
+      </div>
+    </div>
+
+    <h3>Installation</h3>
+    <div class="panel">
+      <p style="margin-top:0">molsym requires Python 3.9 or newer and has no dependencies. It is installed from a clone of the repository:</p>
+<pre>git clone https://github.com/ohueter/molsym.git
+cd molsym
+pip install .</pre>
+      <p class="note" style="margin-bottom:0">The <a href="https://github.com/ohueter/molsym#readme">README</a> contains examples,
+        the conventions for axes, classes and symbols, and a reference of all classes. molsym is distributed under the MIT
+        license. Questions and bug reports can be filed as <a href="https://github.com/ohueter/molsym/issues">issues</a>.</p>
+    </div>
+
+    <h3>Interactive demonstrations</h3>
+    <p class="lead">The other tabs of this page run molsym itself. Python is loaded into the browser with
+      <a href="https://pyodide.org">Pyodide</a>, so all results are computed locally; nothing is installed and no data
+      is sent to a server.</p>
+    <div class="cards">
+      <button class="card" type="button" data-goto="table"><b>Character tables</b>
+        <span>For any supported point group, with direct products and the irreps of the coordinates and rotations.</span></button>
+      <button class="card" type="button" data-goto="lowering"><b>Lowering the symmetry</b>
+        <span>Correlation tables for every orientation of a subgroup.</span></button>
+      <button class="card" type="button" data-goto="examples"><b>Examples</b>
+        <span>Examples from the documentation, such as selection rules and reductions, with their results.</span></button>
+      <button class="card" type="button" data-goto="console"><b>Python console</b>
+        <span>A Python session with molsym imported.</span></button>
+    </div>
+  </section>
+
+  <section id="tab-table" hidden>
+    <h2>Character tables</h2>
+    <p class="lead">Each table is derived from the generators of the group on request. Select a point group, or enter
+      the name of any other one, such as <code>D7h</code>, <code>C8v</code> or <code>S12</code>.</p>
+    <form class="controls" id="table-form">
+      <label>Point group <select id="table-select" disabled></select></label>
+      <label>or by name <input type="text" id="table-name" placeholder="D7h" autocomplete="off" spellcheck="false" disabled></label>
+      <button class="action" type="submit" disabled>Show</button>
+    </form>
+    <div id="table-out"></div>
+  </section>
+
+  <section id="tab-lowering" hidden>
+    <h2>Lowering the symmetry</h2>
+    <p class="lead">The irreps of a subgroup that each irrep of a group correlates with. A subgroup can often be oriented in
+      a group in several ways; each orientation that gives a different correlation table is listed.</p>
+    <form class="controls" id="lowering-form">
+      <label>Group <select id="lowering-group" disabled></select></label>
+      <label>Subgroup <select id="lowering-subgroup" disabled></select></label>
+      <button class="action" type="submit" disabled>Correlate</button>
+    </form>
+    <div id="lowering-out"></div>
+  </section>
+
+  <section id="tab-examples" hidden>
+    <h2>Examples</h2>
+    <p class="lead">The results are computed when the page is loaded, in the Python session of the console. The objects
+      defined in the examples, such as <code>d6h</code>, are therefore available there.</p>
+    <div id="examples-out"></div>
+  </section>
+
+  <section id="tab-console" hidden>
+    <h2>Python console</h2>
+    <p class="lead">A Python session in which <code>from molsym import *</code> has been run. Statements such as the
+      following can be entered line by line, or pasted:</p>
+    <div id="console-example" style="margin-bottom:16px"></div>
+    <div class="term" id="term" aria-label="Python console">
+      <div class="log" id="term-log"></div>
+      <div class="line"><span class="prompt" id="term-prompt">&gt;&gt;&gt; </span><input id="term-input" type="text"
+        autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Python input" disabled></div>
+    </div>
+    <p class="note" style="margin:10px 0">↑ and ↓ recall earlier lines. A block such as a <code>for</code> loop is ended with an
+      empty line. Pasted lines are run at once; a last line without a line break stays in the input line.</p>
+    <p><button class="plain" id="term-clear" type="button">Clear</button></p>
+  </section>
+
+  <footer>
+    Computed with <a href="https://github.com/ohueter/molsym">molsym</a>, running on
+    <a href="https://pyodide.org">Pyodide</a>. Nothing is sent to a server.
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+<script>
+"use strict";
+
+// The modules of the package, loaded from the repository next to this folder.
+const SOURCE_DIR = "../molsym/";
+const SOURCES = ["__init__.py", "character_table.py", "exact.py", "linear.py", "named_groups.py",
+                 "pointgroup.py", "symmetry_operation.py"];
+
+// Each example is a series of steps: code, and below it what the code prints.
+const EXAMPLES = [
+  { title: "Direct products",
+    text: "Irreps are attributes of their point group and are multiplied with *.",
+    steps: [
+      { note: "The product of two one-dimensional irreps is one irrep.",
+        code: ["d6h = PointGroup('D6h')", "print(d6h.b2g * d6h.b1u)"] },
+      { note: "The product of two degenerate irreps is a list of irreps.",
+        code: ["print(*(d6h.e1g * d6h.e2u))"] },
+      { note: "Powers are repeated products.",
+        code: ["print(*(d6h.e1g ** 2))"] },
+    ] },
+  { title: "A character table",
+    text: "The classes of a point group, and the characters of its irreps in the order of the classes.",
+    steps: [
+      { code: ["c3v = PointGroup('C3v')", "print(*c3v.classes)"] },
+      { code: ["for symbol, irrep in c3v.elements.items():", "    print(symbol, *irrep.irrep)", ""] },
+    ] },
+  { title: "A selection rule",
+    text: "An electric dipole transition can only have a non-zero transition moment if the product of the two states and " +
+          "a component of the dipole moment contains the totally symmetric irrep.",
+    steps: [
+      { note: "The transition from the electronic ground state of benzene, ¹A1g, to its lowest excited singlet state, ¹B2u, " +
+              "is forbidden for all components of the dipole moment, z and (x, y).",
+        code: ["d6h = PointGroup('D6h')", "ground, excited = d6h.a1g, d6h.b2u", "dipole = [d6h.a2u, d6h.e1u]",
+               "d6h.ts in ground * excited * dipole"] },
+      { note: "With one quantum of an e2g vibration excited in the upper state, the vibronic state is E1u.",
+        code: ["print(excited * d6h.e2g)"] },
+      { note: "The transition to this vibronic state is allowed.",
+        code: ["d6h.ts in ground * (excited * d6h.e2g) * dipole"] },
+    ] },
+  { title: "Reducing a representation",
+    text: "The characters of a representation are given in the order of the classes of the point group.",
+    steps: [
+      { note: "The three B–F σ bonds of BF3 (D3h).",
+        code: ["d3h = PointGroup('D3h')", "print(*d3h.classes)", "print(*d3h.reduce((3, 0, 1, 0, 3, 1)))"] },
+      { note: "The nine Cartesian displacements of water (C2v, molecule in the yz plane).",
+        code: ["c2v = PointGroup('C2v')", "print(*c2v.classes)", "print(*c2v.reduce((9, -1, 1, 3)))"] },
+    ] },
+  { title: "Lowering the symmetry",
+    text: "The irreps of a subgroup that an irrep correlates with.",
+    steps: [
+      { note: "The t2g orbitals of an octahedral complex in D4h.",
+        code: ["oh = PointGroup('Oh')", "print(*oh.t2g.lower(PointGroup('D4h')))"] },
+      { note: "D3d is not a subgroup of Oh in standard orientation: its C3 axis is a body diagonal of the octahedron.",
+        code: ["d3d = PointGroup('D3d')", "oh.orientations(d3d)"] },
+      { code: ["print(*oh.t2g.lower(d3d, orientation=((1, 1, 1), (1, 0, -1))))"] },
+    ] },
+  { title: "Linear molecules",
+    text: "C∞v and D∞h have an irrep for every k = 1, 2, 3, …; Π, Δ, Φ, … are named e1, e2, e3, …",
+    steps: [
+      { code: ["dinfh = PointGroup('D∞h')", "pi_u = dinfh('Πu')", "print(pi_u, pi_u.greek, pi_u.irrep)"] },
+      { note: "Two electrons in a πg orbital, as in the ground state configuration of O2.",
+        code: ["print(*(irrep.greek for irrep in dinfh.pi_g ** 2))"] },
+      { note: "Bending a linear AB2 molecule lowers D∞h to C2v, whose C2 axis is perpendicular to the axis of the linear molecule.",
+        code: ["bent = ((1, 0, 0), (0, 1, 0))", "print(*pi_u.lower(PointGroup('C2v'), bent))"] },
+    ] },
+  { title: "Symmetry operations",
+    text: "The operations of a point group are matrices that can be printed, composed and applied to points.",
+    steps: [
+      { note: "The generators of D6h, and the operations of its class 2S6.",
+        code: ["d6h = PointGroup('D6h')", "print(*d6h.generators)", "print(*d6h.classes[7])"] },
+      { note: "A rotation applied to a point.",
+        code: ["c4 = SymmetryOperation.rotation((0, 0, 1), 4)", "c4((1, 0, 0))"] },
+      { note: "A product applies its right factor first.",
+        code: ["print(SymmetryOperation.reflection((0, 0, 1)) * c4)"] },
+    ] },
+];
+
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let api = null;  // the Python module web/demo.py
+
+// --- symbols ------------------------------------------------------------------------
+
+// a1g -> A1g with subscripts, a1pp -> A1″, e1ga -> E1g with the component a; Σg+ for the linear groups
+function symbolHtml(irrep) {
+  let match;
+  if (irrep.greek && (match = /^(Σ|Π|Δ|Φ|Γ|E)(\d*)(g|u)?([+−])?$/.exec(irrep.greek))) {
+    const [, letter, k, parity, sign] = match;
+    return `<span class="sym">${letter}<sub>${k}${parity || ""}</sub>${sign ? `<sup>${sign}</sup>` : ""}</span>`;
+  }
+  match = /^([abetgh])(\d*)(g|u|pp|p)?([ab])?$/.exec(irrep.symbol);
+  if (!match) return escapeHtml(irrep.symbol);
+  const [, letter, subscript, mark, component] = match;
+  const parity = mark === "g" || mark === "u" ? mark : "";
+  const prime = mark === "p" ? "′" : mark === "pp" ? "″" : "";
+  return `<span class="sym"><i>${letter.toUpperCase()}</i><sub>${subscript}${parity}</sub>${prime}` +
+         `${component ? `<sup>(${component})</sup>` : ""}</span>`;
+}
+
+// 2C6 -> 2C6 with a subscript, σh -> σh with a subscript
+function classHtml(label) {
+  return `<span class="sym">${escapeHtml(label).replace(/([CS])(\d+)/, "$1<sub>$2</sub>").replace(/σ([hvd])/, "σ<sub>$1</sub>")}</span>`;
+}
+
+const sumHtml = (irreps) => irreps.map(symbolHtml).join(" + ");
+
+// two sheets, one behind the other, and a check mark
+const COPY_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/>' +
+                  '<path d="M10.5 5.5v-1.5a1.5 1.5 0 0 0-1.5-1.5h-5a1.5 1.5 0 0 0-1.5 1.5v5a1.5 1.5 0 0 0 1.5 1.5h1.5"/></svg>';
+const DONE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>';
+
+// a block of code with a button that copies it
+const codeBlock = (code) => `<div class="code"><pre>${escapeHtml(code)}</pre>` +
+  `<button type="button" class="copy" aria-label="Copy the code" title="Copy">${COPY_ICON}</button></div>`;
+
+// what can be entered in the console, shown above it
+const CONSOLE_EXAMPLE = ["td = PointGroup('Td')", "print(*td.classes)", "print(*td.elements)", "print(*(td.t2 * td.t2))",
+                         "print(*td.t2.lower(PointGroup('D2d')))"];
+document.getElementById("console-example").innerHTML = codeBlock(CONSOLE_EXAMPLE.join("\n"));
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest(".code button.copy");
+  if (!button) return;
+  const code = button.parentElement.querySelector("pre");
+  try {
+    await navigator.clipboard.writeText(code.textContent + "\n");  // with the line break, the console runs the last line, too
+    button.innerHTML = DONE_ICON;
+    button.classList.add("done");
+    button.title = "Copied";
+    setTimeout(() => { button.innerHTML = COPY_ICON; button.classList.remove("done"); button.title = "Copy"; }, 2000);
+  } catch (error) {  // no access to the clipboard: select the code, to be copied with the keyboard
+    window.getSelection().selectAllChildren(code);
+  }
+});
+
+// --- Python ---------------------------------------------------------------------------
+
+function setStatus(text, state) {
+  $("status").textContent = text;
+  $("status").className = state || "";
+}
+
+// run a calculation after the browser has shown that it is working
+function compute(work) {
+  setStatus("Calculating…");
+  return new Promise((resolve) => setTimeout(() => {
+    try { resolve(work()); } finally { setStatus("Demonstrations ready", "ready"); }
+  }, 20));
+}
+
+async function start() {
+  const pyodide = await loadPyodide();
+  setStatus("Loading demonstrations…");
+  pyodide.FS.mkdirTree("/demo/molsym");
+  const files = SOURCES.map((name) => [SOURCE_DIR + name, "/demo/molsym/" + name]).concat([["demo.py", "/demo/molsym_demo.py"]]);
+  await Promise.all(files.map(async ([url, path]) => {
+    const response = await fetch(url, { cache: "no-cache" });  // the page and its Python files must match
+    if (!response.ok) throw new Error(`${url} could not be loaded (${response.status}). Serve the repository, not only this folder.`);
+    pyodide.FS.writeFile(path, await response.text());
+  }));
+  pyodide.runPython("import sys\nsys.path.insert(0, '/demo')");
+  api = pyodide.pyimport("molsym_demo");
+}
+
+// --- character tables -----------------------------------------------------------------
+
+function fillSelect(select, groups, selected) {
+  select.innerHTML = groups.map(([family, names]) =>
+    `<optgroup label="${escapeHtml(family)}">${names.map((name) =>
+      `<option${name === selected ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</optgroup>`).join("");
+}
+
+async function showTable(name) {
+  const out = $("table-out");
+  const table = await compute(() => JSON.parse(api.character_table(name)));
+  if (table.error) { out.innerHTML = `<p class="error">${escapeHtml(table.error)}</p>`; return; }
+  $("table-select").value = table.name;  // empty if the group is not in the menu
+  const header = table.classes.map((label) => `<th>${classHtml(label)}</th>`).join("");
+  const rows = table.irreps.map((irrep) =>
+    `<tr><th>${symbolHtml(irrep)}</th><td class="name">${escapeHtml(irrep.symbol)}</td>` +
+    irrep.characters.map((x) => `<td>${escapeHtml(x)}</td>`).join("") + "</tr>").join("");
+  const functions = table.functions.map((f) =>
+    `<li><span class="sym"><i>${escapeHtml(f.label)}</i></span>: ${sumHtml(f.irreps)}</li>`).join("");
+  out.innerHTML = `
+    <div class="panel">
+      <p class="meta"><span>Point group <b>${escapeHtml(table.name)}</b></span><span>Order <b>${escapeHtml(table.order)}</b></span>
+        <span>${table.linear ? "Irreps up to Γ shown" : `<b>${table.irreps.length}</b> classes and irreps`}</span>
+        ${table.generators.length ? `<span>Generators <b>${escapeHtml(table.generators.join(", "))}</b></span>` : ""}</p>
+      <div class="scroll"><table>
+        <thead><tr><th></th><th class="name">in molsym</th>${header}</tr></thead><tbody>${rows}</tbody></table></div>
+      <h3>Coordinates and rotations</h3>
+      <ul class="functions">${functions}</ul>
+      <h3>Direct products</h3>
+      <div id="products"><button class="plain" type="button" id="products-button">Show the table of products</button></div>
+      <h3>In Python</h3>
+      <p class="note" style="margin:0 0 8px">This code prints the table as plain text:</p>
+      ${codeBlock(table.snippet)}
+    </div>`;
+  $("products-button").addEventListener("click", () => showProducts(table.name));
+}
+
+async function showProducts(name) {
+  const products = await compute(() => JSON.parse(api.product_table(name)));
+  if (products.error) { $("products").innerHTML = `<p class="note">${escapeHtml(products.error)}</p>`; return; }
+  const header = products.irreps.map((irrep) => `<th>${symbolHtml(irrep)}</th>`).join("");
+  const rows = products.products.map((row, i) => `<tr><th>${symbolHtml(products.irreps[i])}</th>` +
+    row.map((cell) => `<td class="left">${sumHtml(cell)}</td>`).join("") + "</tr>").join("");
+  $("products").innerHTML = `<div class="scroll"><table><thead><tr><th>×</th>${header}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// --- lowering -------------------------------------------------------------------------
+
+async function showLowering(group, subgroup) {
+  const out = $("lowering-out");
+  const result = await compute(() => JSON.parse(api.lowering(group, subgroup)));
+  if (result.error) { out.innerHTML = `<p class="error">${escapeHtml(result.error)}</p>`; return; }
+  if (!result.orientations.length) {
+    out.innerHTML = `<p class="panel">${escapeHtml(result.subgroup)} is not a subgroup of ${escapeHtml(result.group)} in any orientation.</p>`;
+    return;
+  }
+  const vector = (v) => `(${v.join(", ")})`;
+  out.innerHTML = result.orientations.map((orientation, i) => `
+    <div class="panel" style="margin-bottom:16px">
+      <p class="meta"><span>Orientation <b>${i + 1}</b> of ${result.orientations.length}${orientation.standard ? " (standard)" : ""}</span>
+        <span>z of ${escapeHtml(result.subgroup)} along <b>${vector(orientation.z_to)}</b>, x along <b>${vector(orientation.x_to)}</b>
+        of ${escapeHtml(result.group)}</span></p>
+      <div class="scroll"><table>
+        <thead><tr><th>${escapeHtml(result.group)}</th><th></th><th style="text-align:left">${escapeHtml(result.subgroup)}</th></tr></thead>
+        <tbody>${orientation.rows.map((row) =>
+          `<tr><th>${symbolHtml(row)}</th><td>→</td><td class="left">${sumHtml(row.lowered)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <p class="note" style="margin:12px 0 0">In Python: <code>${escapeHtml(lowerCall(result, orientation))}</code></p>
+    </div>`).join("");
+}
+
+function lowerCall(result, orientation) {
+  const argument = orientation.standard ? "" : `, (${`(${orientation.z_to.join(", ")})`}, ${`(${orientation.x_to.join(", ")})`})`;
+  return `PointGroup('${result.group}').correlation(PointGroup('${result.subgroup}')${argument})`;
+}
+
+// --- console and examples -------------------------------------------------------------
+
+const inputHistory = [];
+let historyIndex = 0;
+let more = false;
+
+function push(line) {
+  const result = JSON.parse(api.console_push(line));
+  more = result.more;
+  return result.output;
+}
+
+// run lines in the session of the console; returns what they print
+function run(lines) {
+  if (more) push("");  // leave a statement that the console has not finished
+  const text = lines.map(push).join("") + (more ? push("") : "");
+  $("term-prompt").textContent = ">>> ";
+  return text;
+}
+
+function logAppend(text, className) {
+  const span = document.createElement("span");
+  if (className) span.className = className;
+  span.textContent = text;
+  $("term-log").appendChild(span);
+}
+
+function consoleRun(line) {
+  logAppend(more ? "... " : ">>> ", "prompt");
+  logAppend(line + "\n");
+  const output = push(line);
+  if (output) logAppend(output, /^Traceback|Error:/m.test(output) ? "err" : "");
+  $("term-prompt").textContent = more ? "... " : ">>> ";
+  $("term").scrollTop = $("term").scrollHeight;
+}
+
+function setupConsole() {
+  const input = $("term-input");
+  logAppend(api.console_banner() + "\n");
+  $("term").addEventListener("click", () => { if (!String(window.getSelection())) input.focus(); });
+  $("term-clear").addEventListener("click", () => { $("term-log").textContent = ""; input.focus(); });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      const line = input.value;
+      input.value = "";
+      if (line.trim()) inputHistory.push(line);
+      historyIndex = inputHistory.length;
+      consoleRun(line);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      historyIndex = Math.max(0, Math.min(inputHistory.length, historyIndex + (event.key === "ArrowUp" ? -1 : 1)));
+      input.value = inputHistory[historyIndex] || "";
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      input.setRangeText("    ", input.selectionStart, input.selectionEnd, "end");
+    }
+  });
+  input.addEventListener("paste", (event) => {
+    const lines = event.clipboardData.getData("text").replace(/\r/g, "").split("\n");
+    if (lines.length < 2) return;
+    event.preventDefault();
+    lines.slice(0, -1).forEach((line) => consoleRun(line));
+    input.value = lines[lines.length - 1];  // a last line without a line break stays to be edited
+    if (more && !input.value) consoleRun("");  // the text ended with a line break inside a block: end the block
+  });
+}
+
+// the examples with their results, which are computed in the session of the console
+function setupExamples() {
+  $("examples-out").innerHTML = EXAMPLES.map((example, i) => `
+    <div class="example panel">
+      <h3>${escapeHtml(example.title)}</h3>
+      <p>${escapeHtml(example.text)}</p>
+      ${example.steps.map((step, j) => `
+        <div class="step">
+          ${step.note ? `<p class="note">${escapeHtml(step.note)}</p>` : ""}
+          ${codeBlock(step.code.filter((line) => line).join("\n"))}
+          <div class="result">
+            <h4>Result</h4>
+            <pre id="example-out-${i}-${j}">…</pre>
+          </div>
+        </div>`).join("")}
+    </div>`).join("");
+}
+
+function runExamples() {
+  return compute(() => EXAMPLES.forEach((example, i) => example.steps.forEach((step, j) => {
+    $(`example-out-${i}-${j}`).textContent = run(step.code).trimEnd();
+  })));
+}
+
+// --- page -----------------------------------------------------------------------------
+
+function showTab(name) {
+  document.querySelectorAll("nav button").forEach((button) => {
+    button.setAttribute("aria-selected", String(button.dataset.tab === name));
+    if (button.dataset.tab === name) button.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  document.querySelectorAll("main > section").forEach((section) => { section.hidden = section.id !== "tab-" + name; });
+  if (name === "console") $("term-input").focus();
+}
+
+function goTo(name) {
+  window.history.replaceState(null, "", "#" + name);
+  showTab(name);
+  window.scrollTo(0, 0);
+}
+
+document.querySelector("nav").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-tab]");
+  if (button) goTo(button.dataset.tab);
+});
+document.querySelector(".cards").addEventListener("click", (event) => {
+  const card = event.target.closest("button[data-goto]");
+  if (card) goTo(card.dataset.goto);
+});
+
+$("table-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  showTable($("table-name").value.trim() || $("table-select").value);
+});
+$("table-select").addEventListener("change", () => { $("table-name").value = ""; showTable($("table-select").value); });
+$("lowering-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  showLowering($("lowering-group").value, $("lowering-subgroup").value);
+});
+
+const initialTab = location.hash.slice(1);
+if (["home", "table", "lowering", "examples", "console"].includes(initialTab)) showTab(initialTab);
+
+start().then(() => {
+  const groups = JSON.parse(api.groups());
+  fillSelect($("table-select"), groups, "D6h");
+  fillSelect($("lowering-group"), groups, "Oh");
+  fillSelect($("lowering-subgroup"), groups, "D4h");
+  setupConsole();
+  setupExamples();
+  document.querySelectorAll("select, input, button").forEach((element) => { element.disabled = false; });
+  setStatus("Demonstrations ready", "ready");
+  showTable("D6h");
+  showLowering("Oh", "D4h");
+  runExamples();
+}).catch((error) => {
+  setStatus("Demonstrations could not be started", "failed");
+  ["table-out", "lowering-out", "examples-out", "term-log"].forEach((id) => {
+    $(id).innerHTML = `<p class="error">${escapeHtml(error.message || error)}</p>`;
+  });
+  console.error(error);
+});
+</script>
+</body>
+</html>
