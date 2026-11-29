@@ -15,7 +15,7 @@ from math import cos, radians, sin
 
 import pytest
 
-from molsym import PointGroup
+from pymolsym import PointGroup
 
 
 # --- symmetry operations as 3x3 matrices -------------------------------------------
@@ -101,7 +101,7 @@ def test_class_representatives_are_orthogonal_matrices():
 @pytest.mark.parametrize('name', GROUPS)
 def test_generated_classes_contain_the_representatives(name):
     """Column k of the generated group contains the operation used for column k here."""
-    from molsym import SymmetryOperation
+    from pymolsym import SymmetryOperation
     classes = PointGroup(name).classes
     assert len(classes) == len(CLASSES[name])
     for k, (label, matrix) in enumerate(CLASSES[name]):

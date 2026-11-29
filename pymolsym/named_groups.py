@@ -6,7 +6,7 @@ C1, Cs, Ci, for n = 2 to 6 of Cn, Cnv, Cnh, Dn, Dnh and Dnd, for S4, S6, S8, for
 and icosahedral groups, and `Cinfv` and `Dinfh` for the linear groups C∞v and D∞h. All other
 point groups are made with `PointGroup`.
 
-``from molsym import *`` gives all of them except `T`, `O` and `I`, whose names are too
+``from pymolsym import *`` gives all of them except `T`, `O` and `I`, whose names are too
 short to be imported unasked: import them by name.
 
 Examples
@@ -28,8 +28,8 @@ Examples
     a1 a2 e t1 t2
 """
 
-from molsym.linear import LinearPointGroup
-from molsym.pointgroup import PointGroup
+from pymolsym.linear import LinearPointGroup
+from pymolsym.pointgroup import PointGroup
 
 
 class PointGroupABC(PointGroup):

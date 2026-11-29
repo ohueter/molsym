@@ -8,7 +8,7 @@ from math import cos, pi
 
 import pytest
 
-from molsym import PointGroup, SymmetryOperation as Op
+from pymolsym import PointGroup, SymmetryOperation as Op
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 
@@ -227,6 +227,6 @@ def test_reduce_complex_representation():
 
 
 def test_complex_irrep_repr_round_trips():
-    from molsym import IrreducibleRepresentation  # noqa: F401, used by eval
+    from pymolsym import IrreducibleRepresentation  # noqa: F401, used by eval
     c3 = PointGroup('C3')
     assert eval(repr(c3.ea)) == c3.ea

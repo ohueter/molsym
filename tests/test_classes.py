@@ -4,9 +4,9 @@ from fractions import Fraction
 
 import pytest
 
-from molsym import ConjugacyClass, PointGroup, SymmetryOperation as Op
-from molsym import pointgroup
-from molsym.exact import Axial
+from pymolsym import ConjugacyClass, PointGroup, SymmetryOperation as Op
+from pymolsym import pointgroup
+from pymolsym.exact import Axial
 
 GROUPS = ['C1', 'C2v', 'D3', 'D2h', 'D6h']
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)

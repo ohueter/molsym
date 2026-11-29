@@ -3,8 +3,8 @@ import pickle
 
 import pytest
 
-import molsym
-from molsym import C1, C2v, D2h, D3, D6h, IrreducibleRepresentation, PointGroup
+import pymolsym
+from pymolsym import C1, C2v, D2h, D3, D6h, IrreducibleRepresentation, PointGroup
 
 ALL_GROUPS = ['C1', 'C2v', 'D3', 'D2h', 'D6h']
 
@@ -64,8 +64,8 @@ def test_mixed_expression():
 
 @pytest.mark.parametrize('name', ALL_GROUPS)
 def test_named_class_equals_generic(name):
-    assert getattr(molsym, name)() == PointGroup(name)
-    assert hash(getattr(molsym, name)()) == hash(PointGroup(name))
+    assert getattr(pymolsym, name)() == PointGroup(name)
+    assert hash(getattr(pymolsym, name)()) == hash(PointGroup(name))
     assert str(PointGroup(name)) == name
 
 
@@ -111,7 +111,7 @@ def test_more_than_1000_operations_raises(name, order):
 
 
 def test_1000_operations_are_within_the_limit():
-    from molsym import pointgroup
+    from pymolsym import pointgroup
     for family, n in [('cn', 1000), ('cnv', 500), ('cnh', 500), ('dn', 500), ('dnh', 250), ('dnd', 250), ('sn', 1000)]:
         group = PointGroup.__new__(PointGroup)
         group.pg, group.n = family, n
@@ -233,7 +233,7 @@ def test_irrep_repr_of_degenerate():
 
 def test_repr_round_trips():
     for irrep in D6h().elements.values():
-        assert eval(repr(irrep), vars(molsym)) == irrep
+        assert eval(repr(irrep), vars(pymolsym)) == irrep
 
 
 # --- reduction -----------------------------------------------------------------------
@@ -445,10 +445,10 @@ def test_irrep_constructed_by_hand_is_recognized():
 
 
 def test_public_api():
-    assert set(molsym.__all__) == {'PointGroup', 'IrreducibleRepresentation', 'SymmetryOperation',
-                                   'ConjugacyClass'} | set(molsym.named_groups.__all__)
-    assert {'C1', 'C2v', 'D3', 'D2h', 'D6h', 'Td', 'Oh'} <= set(molsym.named_groups.__all__)
-    assert not hasattr(molsym, 'flatten')  # helpers stay private
+    assert set(pymolsym.__all__) == {'PointGroup', 'IrreducibleRepresentation', 'SymmetryOperation',
+                                   'ConjugacyClass'} | set(pymolsym.named_groups.__all__)
+    assert {'C1', 'C2v', 'D3', 'D2h', 'D6h', 'Td', 'Oh'} <= set(pymolsym.named_groups.__all__)
+    assert not hasattr(pymolsym, 'flatten')  # helpers stay private
 
 
 @pytest.mark.parametrize('symbol, expected', [

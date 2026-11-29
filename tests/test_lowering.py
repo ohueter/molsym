@@ -4,7 +4,7 @@ orientations, and products of irreps of a group and a subgroup.
 """
 import pytest
 
-from molsym import PointGroup
+from pymolsym import PointGroup
 
 PHI = (1 + 5 ** 0.5) / 2
 

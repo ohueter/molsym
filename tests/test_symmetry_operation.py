@@ -4,8 +4,8 @@ from math import cos, pi, sin, sqrt
 
 import pytest
 
-from molsym import SymmetryOperation as Op
-from molsym.symmetry_operation import Description, OperationMap
+from pymolsym import SymmetryOperation as Op
+from pymolsym.symmetry_operation import Description, OperationMap
 
 from .test_character_tables import CLASSES
 

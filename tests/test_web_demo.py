@@ -11,10 +11,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# the page is not part of the source distribution
+pytestmark = pytest.mark.skipif(not (ROOT / 'web' / 'demo.py').exists(), reason='web/ is not present')
+
 
 @pytest.fixture(scope='module')
 def demo():
-    spec = importlib.util.spec_from_file_location('molsym_demo', ROOT / 'web' / 'demo.py')
+    spec = importlib.util.spec_from_file_location('pymolsym_demo', ROOT / 'web' / 'demo.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -23,7 +26,7 @@ def demo():
 def test_page_loads_all_modules_of_the_package():
     page = (ROOT / 'web' / 'index.html').read_text(encoding='utf-8')
     sources = re.search(r'const SOURCES = \[(.*?)\];', page, re.S).group(1)
-    assert sorted(re.findall(r'"([^"]+)"', sources)) == sorted(p.name for p in (ROOT / 'molsym').glob('*.py'))
+    assert sorted(re.findall(r'"([^"]+)"', sources)) == sorted(p.name for p in (ROOT / 'pymolsym').glob('*.py'))
 
 
 def test_groups_of_the_menus_exist(demo):
@@ -127,5 +130,5 @@ def test_console(demo):
     more, output = push('def f(:')
     assert not more and 'SyntaxError' in output
     assert push('import sys; sys.exit()') == (False, 'The console cannot be left: reload the page to start again.\n')
-    assert push('molsym.__name__') == (False, "'molsym'\n")
+    assert push('pymolsym.__name__') == (False, "'pymolsym'\n")
     assert demo.console_banner().startswith('Python 3.')

@@ -21,7 +21,7 @@ a spectrum into a number, `residue` into the character modulo p, with which mult
 of irreps in products and in representations of subgroups are computed exactly.
 
 The Mulliken symbols follow R. S. Mulliken, J. Chem. Phys. 23, 1997 (1955), and the
-axis convention of molsym: z is the principal axis, C2′ axes and σv planes contain x.
+axis convention of pymolsym: z is the principal axis, C2′ axes and σv planes contain x.
 They are read from the spectra of the operations that decide them.
 """
 
@@ -29,7 +29,7 @@ from cmath import exp, pi
 from fractions import Fraction
 from math import gcd, isqrt, lcm
 
-from molsym.exact import Axial, Polyhedral, axis_rank, unit_vector
+from pymolsym.exact import Axial, Polyhedral, axis_rank, unit_vector
 
 __all__ = []
 

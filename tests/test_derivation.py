@@ -1,6 +1,6 @@
 """
 Tests for the derivation of character tables and Mulliken symbols from the generators of a
-group (molsym.character_table), also for groups that molsym does not define (yet).
+group (pymolsym.character_table), also for groups that pymolsym does not define (yet).
 """
 from cmath import exp
 from functools import lru_cache
@@ -8,10 +8,10 @@ from math import cos, pi
 
 import pytest
 
-from molsym import character_table
-from molsym.character_table import character, characters, mulliken_table
-from molsym.exact import Axial, Polyhedral
-from molsym.pointgroup import _closure, _conjugacy_classes, _multiplication_table
+from pymolsym import character_table
+from pymolsym.character_table import character, characters, mulliken_table
+from pymolsym.exact import Axial, Polyhedral
+from pymolsym.pointgroup import _closure, _conjugacy_classes, _multiplication_table
 
 # operations about z, C2 about x and the reflection in the xz plane
 C, S, C2X, SIGMA_XZ = Axial.rotation, Axial.improper_rotation, Axial.c2(), Axial.reflection()

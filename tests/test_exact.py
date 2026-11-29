@@ -1,5 +1,5 @@
 """
-Tests for the exact symmetry operations (molsym.exact) that the point groups are built
+Tests for the exact symmetry operations (pymolsym.exact) that the point groups are built
 from, and for the exact products and lowering of irreps.
 """
 import itertools
@@ -8,9 +8,9 @@ from math import cos, pi, sin, sqrt
 
 import pytest
 
-from molsym import IrreducibleRepresentation, PointGroup, SymmetryOperation as Op
-from molsym import pointgroup
-from molsym.exact import (DIAGONAL_AXIS, FIVEFOLD_AXIS, PHI, X_AXIS, Z_AXIS, Axial, Polyhedral, Root5,
+from pymolsym import IrreducibleRepresentation, PointGroup, SymmetryOperation as Op
+from pymolsym import pointgroup
+from pymolsym.exact import (DIAGONAL_AXIS, FIVEFOLD_AXIS, PHI, X_AXIS, Z_AXIS, Axial, Polyhedral, Root5,
                           as_polyhedral, axis_rank, is_coordinate_axis, unit_vector)
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)

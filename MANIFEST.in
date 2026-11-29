@@ -1,0 +1,2 @@
+# the tests import from each other, which needs the package file
+include tests/__init__.py

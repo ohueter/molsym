@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "molsym"
+name = "pymolsym"
 version = "1.0"
 description = "Analytic point group algebra for molecular symmetry operations."
 readme = "README.md"
@@ -27,21 +27,21 @@ classifiers = [
 test = ["pytest", "pytest-cov"]
 
 [project.urls]
-Homepage = "https://ohueter.github.io/molsym/"
-Repository = "https://github.com/ohueter/molsym"
-Issues = "https://github.com/ohueter/molsym/issues"
+Homepage = "https://ohueter.github.io/pymolsym/"
+Repository = "https://github.com/ohueter/pymolsym"
+Issues = "https://github.com/ohueter/pymolsym/issues"
 
 [tool.setuptools]
-packages = ["molsym"]
+packages = ["pymolsym"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "molsym", "README.md"]
+testpaths = ["tests", "pymolsym", "README.md"]
 addopts = "--doctest-modules --doctest-glob=README.md"
 pythonpath = ["."]
 
 [tool.coverage.run]
 branch = true
-source = ["molsym"]
+source = ["pymolsym"]
 
 [tool.coverage.report]
 show_missing = true

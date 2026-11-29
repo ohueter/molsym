@@ -1,18 +1,18 @@
-# molsym
+# pymolsym
 
 Molecular point groups and their irreducible representations as Python objects that you can
 calculate with: multiply and add irreps, reduce representations, and follow irreps when the
 symmetry is lowered.
 
-molsym knows the character table of every point group it supports without storing any: each
+pymolsym knows the character table of every point group it supports without storing any: each
 group is defined by its generators, and its classes, characters and Mulliken symbols are
 derived from them in exact arithmetic.
 
-**Home page:** <https://ohueter.github.io/molsym/>, with character tables, examples and a
+**Home page:** <https://ohueter.github.io/pymolsym/>, with character tables, examples and a
 Python console that run in the browser.
 
 **Contents:** [Features](#features) · [Installation](#installation) ·
-[Home page](#home-page) · [Quick start](#quick-start) · [Examples](#examples) · [Conventions](#conventions) ·
+[Quick start](#quick-start) · [Examples](#examples) · [Conventions](#conventions) ·
 [How it works](#how-it-works) · [Literature](#literature) · [Reference](#reference) ·
 [Limitations](#limitations) · [Outlook](#outlook) · [Development](#development) ·
 [License](#license)
@@ -35,34 +35,9 @@ Python console that run in the browser.
 
 ## Installation
 
-From a clone of the repository:
-
 ```bash
-pip install .
+pip install pymolsym
 ```
-
-## Home page
-
-The home page of molsym is <https://ohueter.github.io/molsym/>, in the repository
-`web/index.html`. It introduces the package and has interactive demonstrations:
-character tables, tables of direct products and correlation tables for any point group, the
-examples of this README with their results, and a Python console with molsym loaded. For the demos,
-Python runs in the browser itself, with [Pyodide](https://pyodide.org); nothing is installed
-and nothing is sent to a server.
-
-To open it from a clone, serve the repository and go to <http://localhost:8000/web/>:
-
-```bash
-python -m http.server
-```
-
-The page loads the package from the `molsym` folder of the repository, so the whole
-repository has to be served, not only `web`.
-
-The page is published with GitHub Pages by the workflow `.github/workflows/pages.yml`. On
-every push to `master` it puts the contents of `web` at the root of the site and a copy of
-the `molsym` package next to them, where the page looks for it first. For this, the source of
-Pages has to be set to "GitHub Actions" in the settings of the repository.
 
 ## Quick start
 
@@ -70,7 +45,7 @@ A point group is made from its name. Its irreps are its attributes, named by the
 symbols in lowercase:
 
 ```python
->>> from molsym import PointGroup
+>>> from pymolsym import PointGroup
 >>> d6h = PointGroup('D6h')
 
 >>> # direct product of two irreps
@@ -320,7 +295,7 @@ C6(z) C2(x) σ(xy)
 >>> print(*d6h.classes[7])
 S6(z) S6^5(z)
 
->>> from molsym import SymmetryOperation
+>>> from pymolsym import SymmetryOperation
 >>> c4 = SymmetryOperation.rotation((0, 0, 1), 4)
 
 >>> # applied to a point
@@ -338,7 +313,7 @@ The most common point groups have a class of their own as a shorthand, like `D2h
 (see [the list](#named-classes-1)). Called with a Mulliken symbol, it gives the irrep directly:
 
 ```python
->>> from molsym import D2h
+>>> from pymolsym import D2h
 >>> D2h() == PointGroup('D2h')
 True
 
@@ -348,7 +323,7 @@ b3u
 >>> print(repr(D2h('b1g')))
 IrreducibleRepresentation(pg=D2h(), irrep=(1, 1, -1, -1, 1, 1, -1, -1))
 
->>> from molsym import Td
+>>> from pymolsym import Td
 >>> print(*Td().elements)
 a1 a2 e t1 t2
 
@@ -449,7 +424,7 @@ in Ih the four- and five-dimensional irreps are `gg`, `gu`, `hg` and `hu`.
 
 The canonical order of the irreps is the row order of the character table: g before u
 (′ before ″), then A, B, E, T, G, H, then by subscript, then `a` before `b`. It starts with
-the totally symmetric irrep. Every list returned by molsym is sorted in this order.
+the totally symmetric irrep. Every list returned by pymolsym is sorted in this order.
 
 ### Linear groups
 
@@ -508,7 +483,7 @@ form instead (`linear.py`).
 
 ## Reference
 
-`from molsym import *` gives `PointGroup`, `IrreducibleRepresentation`, `ConjugacyClass`,
+`from pymolsym import *` gives `PointGroup`, `IrreducibleRepresentation`, `ConjugacyClass`,
 `SymmetryOperation` and the [named classes](#named-classes-1) except `T`, `O` and `I`. Their
 objects are hashable and can be copied and pickled. The docstrings give parameters, errors and examples
 (`help(PointGroup.reduce)`).
@@ -628,7 +603,7 @@ matrices of one operation differ. The point groups do not depend on this: a
 ### Named classes
 
 `D2h()` is `PointGroup('D2h')`, and `D2h('b1g')` is its irrep `b1g`. There is a class for
-each of these point groups (`molsym/named_groups.py`):
+each of these point groups (`pymolsym/named_groups.py`):
 
 | Groups                  | Classes                                |
 | ----------------------- | -------------------------------------- |
@@ -643,8 +618,8 @@ each of these point groups (`molsym/named_groups.py`):
 | Cubic and icosahedral   | `T`, `Td`, `Th`, `O`, `Oh`, `I`, `Ih`  |
 | Linear (C∞v, D∞h)       | `Cinfv`, `Dinfh`                       |
 
-`from molsym import *` does not give `T`, `O` and `I`, whose names are too short to be
-imported unasked: use `from molsym import T, O, I`. All other point groups are made with
+`from pymolsym import *` does not give `T`, `O` and `I`, whose names are too short to be
+imported unasked: use `from pymolsym import T, O, I`. All other point groups are made with
 `PointGroup`.
 
 ## Limitations
@@ -652,7 +627,7 @@ imported unasked: use `from molsym import T, O, I`. All other point groups are m
 - Double groups are not supported.
 - The linear groups C∞v and D∞h have no list of operations, and `reduce` is not available
   for them, see [Outlook](#outlook).
-- molsym does not find the point group of a molecule from its coordinates.
+- pymolsym does not find the point group of a molecule from its coordinates.
 - Point groups can have up to 1000 symmetry operations (n ≤ 250 for Dnh and Dnd). Large
   ones take long to derive: D24h (96 operations) about 0.2 seconds, D48h (192 operations)
   about one second and C128 about twelve; groups with n ≤ 12 less than 0.1 seconds. A group
@@ -705,19 +680,24 @@ pytest --cov
 
 `pytest` also runs the examples in this README and in the docstrings as doctests.
 
-| File                           | Contents                                                                                                                   |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `molsym/pointgroup.py`         | `PointGroup`, `IrreducibleRepresentation`, `ConjugacyClass`; generators of the groups, classes and their labels, subgroups |
-| `molsym/character_table.py`    | Dixon's method and the Mulliken symbols                                                                                    |
-| `molsym/named_groups.py`       | The named classes                                                                                                          |
-| `molsym/linear.py`             | The linear point groups C∞v and D∞h                                                                                        |
-| `molsym/exact.py`              | Symmetry operations in exact arithmetic                                                                                    |
-| `molsym/symmetry_operation.py` | `SymmetryOperation`                                                                                                        |
-| `web/index.html`, `web/demo.py`| The home page and its Python side                                                                                           |
-| `.github/workflows/pages.yml`  | Publishes the home page with GitHub Pages                                                                                   |
+| File                             | Contents                                                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `pymolsym/pointgroup.py`         | `PointGroup`, `IrreducibleRepresentation`, `ConjugacyClass`; generators of the groups, classes and their labels, subgroups |
+| `pymolsym/character_table.py`    | Dixon's method and the Mulliken symbols                                                                                    |
+| `pymolsym/named_groups.py`       | The named classes                                                                                                          |
+| `pymolsym/linear.py`             | The linear point groups C∞v and D∞h                                                                                        |
+| `pymolsym/exact.py`              | Symmetry operations in exact arithmetic                                                                                    |
+| `pymolsym/symmetry_operation.py` | `SymmetryOperation`                                                                                                        |
+| `web/index.html`, `web/demo.py`  | The home page and its Python side                                                                                          |
+| `.github/workflows/pages.yml`    | Publishes the home page with GitHub Pages                                                                                  |
 
 A new point group needs an entry in `_GENERATORS`; a new family with variable n also one in
 `_FAMILY_MIN_N` and `_FAMILY_ORDER`.
+
+The home page, `web/index.html`, runs the package in the browser and loads it from the
+repository. To view it from a clone, serve the repository with `python -m http.server` and
+open <http://localhost:8000/web/>. The workflow `.github/workflows/pages.yml` publishes it
+with GitHub Pages on every push to `master`.
 
 The conventions are checked by `tests/test_character_tables.py`, which compares the derived
 tables with Katzer's [[2]](#literature), derives characters of x, y, z, rotations and the
@@ -731,4 +711,4 @@ matrices. `tests/test_web_demo.py` checks the Python side of the home page.
 
 ## License
 
-MIT, see [LICENSE](https://github.com/ohueter/molsym/blob/master/LICENSE).
+MIT, see [LICENSE](https://github.com/ohueter/pymolsym/blob/master/LICENSE).

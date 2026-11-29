@@ -1,5 +1,5 @@
 """
-Python side of the molsym home page (web/index.html).
+Python side of the pymolsym home page (web/index.html).
 
 The page runs this module in the browser with Pyodide. Every function returns JSON text, so
 that the page does not handle Python objects.
@@ -11,8 +11,8 @@ import io
 import json
 import sys
 
-import molsym
-from molsym import PointGroup
+import pymolsym
+from pymolsym import PointGroup
 
 # the point groups offered in the menus of the page
 GROUPS = [
@@ -76,7 +76,7 @@ def _functions(pg):
 def _snippet(pg, linear):
     """Python code that prints the character table of a point group as plain text."""
     return '\n'.join([
-        'from molsym import PointGroup',
+        'from pymolsym import PointGroup',
         '',
         "pg = PointGroup('{}')".format(pg),
         'irreps = pg.irreps(4)' if linear else 'irreps = pg.elements.values()',
@@ -152,9 +152,9 @@ class _Console(code.InteractiveConsole):
     """An interactive interpreter that collects what it prints."""
 
     def __init__(self):
-        super().__init__({'__name__': '__console__', 'molsym': molsym})
+        super().__init__({'__name__': '__console__', 'pymolsym': pymolsym})
         self.output = io.StringIO()
-        exec('from molsym import *', self.locals)
+        exec('from pymolsym import *', self.locals)
 
     def write(self, data):
         self.output.write(data)
@@ -184,4 +184,4 @@ def console_push(line):
 
 
 def console_banner():
-    return 'Python {} with molsym, in your browser.\n>>> from molsym import *'.format(sys.version.split()[0])
+    return 'Python {} with pymolsym, in your browser.\n>>> from pymolsym import *'.format(sys.version.split()[0])

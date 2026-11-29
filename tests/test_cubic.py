@@ -6,8 +6,8 @@ import itertools
 
 import pytest
 
-from molsym import PointGroup, SymmetryOperation as Op
-from molsym import pointgroup
+from pymolsym import PointGroup, SymmetryOperation as Op
+from pymolsym import pointgroup
 
 PHI = (1 + 5 ** 0.5) / 2
 GROUPS = ['T', 'Td', 'Th', 'O', 'Oh', 'I', 'Ih']
@@ -123,6 +123,6 @@ def test_cubic_class_label(operation, label):
 
 
 def test_cubic_groups_have_no_principal_axis():
-    from molsym.character_table import has_principal_axis
+    from pymolsym.character_table import has_principal_axis
     assert not has_principal_axis(pointgroup._generate(('t', None)).class_of)
     assert has_principal_axis(pointgroup._generate(('dnh', 6)).class_of)

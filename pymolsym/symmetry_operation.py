@@ -12,7 +12,7 @@ points of a grid of 1e-8, which absorbs rounding errors of products (``C6**6 == 
 makes operations usable as set members and dictionary keys. An entry that lies on a
 boundary of the grid can end up on either side of it, so that two matrices of one operation
 differ. This is rare (about one in 10^7 entries), and the point groups do not depend on it:
-they are built from the exact operations of `molsym.exact`, of which a SymmetryOperation is
+they are built from the exact operations of `pymolsym.exact`, of which a SymmetryOperation is
 the matrix. `OperationMap` is a mapping that finds operations given as matrices in spite of it.
 
 Examples

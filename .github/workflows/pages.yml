@@ -1,5 +1,5 @@
 # Publishes the home page with GitHub Pages: the contents of web/ at the root of the site, and
-# the molsym package, which the page loads, in the folder molsym next to it.
+# the pymolsym package, which the page loads, in the folder pymolsym next to it.
 # In the settings of the repository, the source of Pages must be "GitHub Actions".
 name: Publish the home page
 
@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir site
           cp -r web/. site/
-          cp -r molsym site/molsym
+          cp -r pymolsym site/pymolsym
       - name: Set up Pages
         uses: actions/configure-pages@v6
       - name: Upload the site

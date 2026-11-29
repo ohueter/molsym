@@ -14,7 +14,7 @@ from operations that multiply, compare and hash exactly. There are two kinds:
 
 Both multiply with ``*`` (``(a * b)`` applies ``b`` first), have an `inverse()`, classify
 themselves (`describe()`) and give their matrix as floats (`matrix()`), from which
-`molsym.SymmetryOperation` is made for display and for acting on coordinates.
+`pymolsym.SymmetryOperation` is made for display and for acting on coordinates.
 
 Examples
 --------
@@ -42,7 +42,7 @@ ExactDescription = namedtuple('ExactDescription', 'kind n k axis')
 ExactDescription.__doc__ = """
 Classification of an exact symmetry operation.
 
-kind, n, k : as in `molsym.symmetry_operation.Description`: 'E', 'i', 'C', 'σ' or 'S', and
+kind, n, k : as in `pymolsym.symmetry_operation.Description`: 'E', 'i', 'C', 'σ' or 'S', and
     the operation is C_n^k or S_n^k; improper rotations have odd k.
 axis : None for E and i. For `Axial` operations 'z' if the axis (or the normal of the
     plane) is z, else the direction in the xy plane of the C2 axis, or of the line that the

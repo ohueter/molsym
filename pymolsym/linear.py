@@ -3,7 +3,7 @@ The linear point groups C∞v and D∞h.
 
 They have infinitely many symmetry operations, classes and irreps, so they cannot be
 generated from a multiplication table like the finite point groups. Their operations are
-the `molsym.exact.Axial` operations, however: C∞v consists of all of them that leave z
+the `pymolsym.exact.Axial` operations, however: C∞v consists of all of them that leave z
 unchanged, D∞h of all of them. Their irreps and characters are known in closed form:
 
 * Σ+ and Σ− are one-dimensional, symmetric and antisymmetric under the reflections σv.
@@ -31,10 +31,10 @@ from math import atan2, inf, pi
 from types import MappingProxyType
 import re
 
-from molsym.exact import Axial
-from molsym.pointgroup import (IrreducibleRepresentation, PointGroup, _generate, _multiplicities,
+from pymolsym.exact import Axial
+from pymolsym.pointgroup import (IrreducibleRepresentation, PointGroup, _generate, _multiplicities,
                                _orientation_key, _rotation)
-from molsym.symmetry_operation import _fraction_of_turn
+from pymolsym.symmetry_operation import _fraction_of_turn
 
 __all__ = []
 

@@ -1,5 +1,5 @@
 """
-Tests for the linear point groups C∞v and D∞h (molsym.linear).
+Tests for the linear point groups C∞v and D∞h (pymolsym.linear).
 
 Lowering is checked against characters that are computed independently, from the 3x3
 matrices of the operations of the subgroup: z belongs to Σ+ (Σu+), a rotation about z to
@@ -13,9 +13,9 @@ from math import inf
 
 import pytest
 
-from molsym import IrreducibleRepresentation, PointGroup
-from molsym.linear import LinearIrrep, LinearPointGroup, is_linear
-from molsym.pointgroup import _orientation_key, _rotation, flatten
+from pymolsym import IrreducibleRepresentation, PointGroup
+from pymolsym.linear import LinearIrrep, LinearPointGroup, is_linear
+from pymolsym.pointgroup import _orientation_key, _rotation, flatten
 
 SUBGROUPS = ['C1', 'Cs', 'Ci', 'C2', 'C3', 'C7', 'C2v', 'C3v', 'C6v', 'C2h', 'C3h', 'C6h', 'S4', 'S6', 'S8',
              'D2', 'D3', 'D6', 'D2h', 'D3h', 'D5h', 'D6h', 'D2d', 'D3d', 'D4d', 'D7d', 'D12h']

@@ -34,9 +34,9 @@ from operator import mul
 from types import MappingProxyType
 import re
 
-from molsym.character_table import character, characters, has_principal_axis, modulus, mulliken_table, residue
-from molsym.exact import Axial, Polyhedral, as_polyhedral, axis_rank, is_coordinate_axis, unit_vector
-from molsym.symmetry_operation import OperationMap, SymmetryOperation
+from pymolsym.character_table import character, characters, has_principal_axis, modulus, mulliken_table, residue
+from pymolsym.exact import Axial, Polyhedral, as_polyhedral, axis_rank, is_coordinate_axis, unit_vector
+from pymolsym.symmetry_operation import OperationMap, SymmetryOperation
 
 __all__ = ['PointGroup', 'IrreducibleRepresentation', 'ConjugacyClass']
 
@@ -77,7 +77,7 @@ _MAX_ORDER = 1000
 
 # --- point group definitions -----------------------------------------------------------
 #
-# Each point group is defined by its generators, in exact arithmetic (see molsym.exact). Its
+# Each point group is defined by its generators, in exact arithmetic (see pymolsym.exact). Its
 # classes, their labels and order (the columns of the character table), its irreps and their
 # Mulliken symbols are derived from them. The axes follow G. Katzer's character tables: z is
 # the principal axis, C2' axes and σv planes contain the x axis. Cubic groups have C2, C4 or
@@ -537,7 +537,7 @@ class PointGroup(object):
     ----------
         pg : string
             Name of the point group, case-insensitive. The linear point groups C∞v and D∞h
-            (or Cinfv, Dinfh) give a `molsym.linear.LinearPointGroup`.
+            (or Cinfv, Dinfh) give a `pymolsym.linear.LinearPointGroup`.
             If a complete name is given, eg. ´D2h´, then the second parameter n is ignored.
             If the name is given as ´Dnh´, the point group order n has to be specified.
         n : int, optional
@@ -561,11 +561,11 @@ class PointGroup(object):
         >>> print(d2h('b2g'))
         b2g
     """
-    _linear = False  # True for the linear point groups C∞v and D∞h, see molsym.linear
+    _linear = False  # True for the linear point groups C∞v and D∞h, see pymolsym.linear
 
     def __new__(cls, pg='C1', n=None):
         if cls is PointGroup:
-            from molsym.linear import LinearPointGroup, is_linear  # imports this module
+            from pymolsym.linear import LinearPointGroup, is_linear  # imports this module
             if is_linear(pg):
                 return object.__new__(LinearPointGroup)
         return object.__new__(cls)

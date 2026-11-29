@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>molsym – molecular point groups for Python</title>
-<meta name="description" content="molsym is a Python package for molecular symmetry: point groups and their irreducible representations as objects you can calculate with. With character tables and a Python console that run in your browser.">
+<title>pymolsym – molecular point groups for Python</title>
+<meta name="description" content="pymolsym is a Python package for molecular symmetry: point groups and their irreducible representations as objects you can calculate with. With character tables and a Python console that run in your browser.">
 <style>
   :root {
     --bg: #f7f8fa; --panel: #ffffff; --text: #1c2330; --muted: #5d6878; --line: #dde2ea;
@@ -120,7 +120,7 @@
 <header>
   <div class="inner">
     <div class="titlebar">
-      <h1>molsym</h1>
+      <h1>pymolsym</h1>
       <span id="status" role="status">Loading demonstrations…</span>
     </div>
     <p class="tagline">Molecular point groups and their irreducible representations for Python.</p>
@@ -138,14 +138,14 @@
   <section id="tab-home">
     <div class="intro">
       <h2>Overview</h2>
-      <p>molsym is a Python package for molecular symmetry. It represents point groups and their irreducible
+      <p>pymolsym is a Python package for molecular symmetry. It represents point groups and their irreducible
         representations as objects that support direct products and direct sums, the reduction of representations, and
         the correlation of irreducible representations when the symmetry is lowered.</p>
       <p>Character tables are not stored. Each point group is defined by its generators; its classes, characters and
         Mulliken symbols are derived from them in exact arithmetic.</p>
       <p class="links">
-        <a class="action" href="https://github.com/ohueter/molsym">molsym on GitHub</a>
-        <a class="plain" href="https://github.com/ohueter/molsym#readme">Documentation</a>
+        <a class="action" href="https://github.com/ohueter/pymolsym">pymolsym on GitHub</a>
+        <a class="plain" href="https://github.com/ohueter/pymolsym#readme">Documentation</a>
       </p>
     </div>
 
@@ -165,7 +165,7 @@
       </div>
       <div class="panel">
         <h3>Example</h3>
-<pre>&gt;&gt;&gt; from molsym import PointGroup
+<pre>&gt;&gt;&gt; from pymolsym import PointGroup
 &gt;&gt;&gt; d6h = PointGroup('D6h')
 
 &gt;&gt;&gt; # direct product of two irreps
@@ -186,17 +186,16 @@ b2g eg</pre>
 
     <h3>Installation</h3>
     <div class="panel">
-      <p style="margin-top:0">molsym requires Python 3.9 or newer and has no dependencies. It is installed from a clone of the repository:</p>
-<pre>git clone https://github.com/ohueter/molsym.git
-cd molsym
-pip install .</pre>
-      <p class="note" style="margin-bottom:0">The <a href="https://github.com/ohueter/molsym#readme">README</a> contains examples,
-        the conventions for axes, classes and symbols, and a reference of all classes. molsym is distributed under the MIT
-        license. Questions and bug reports can be filed as <a href="https://github.com/ohueter/molsym/issues">issues</a>.</p>
+      <p style="margin-top:0">pymolsym requires Python 3.9 or newer and has no dependencies. It is installed from
+        <a href="https://pypi.org/project/pymolsym/">PyPI</a>:</p>
+<pre>pip install pymolsym</pre>
+      <p class="note" style="margin-bottom:0">The <a href="https://github.com/ohueter/pymolsym#readme">README</a> contains examples,
+        the conventions for axes, classes and symbols, and a reference of all classes. pymolsym is distributed under the MIT
+        license. Questions and bug reports can be filed as <a href="https://github.com/ohueter/pymolsym/issues">issues</a>.</p>
     </div>
 
     <h3>Interactive demonstrations</h3>
-    <p class="lead">The other tabs of this page run molsym itself. Python is loaded into the browser with
+    <p class="lead">The other tabs of this page run pymolsym itself. Python is loaded into the browser with
       <a href="https://pyodide.org">Pyodide</a>, so all results are computed locally; nothing is installed and no data
       is sent to a server.</p>
     <div class="cards">
@@ -207,7 +206,7 @@ pip install .</pre>
       <button class="card" type="button" data-goto="examples"><b>Examples</b>
         <span>Examples from the documentation, such as selection rules and reductions, with their results.</span></button>
       <button class="card" type="button" data-goto="console"><b>Python console</b>
-        <span>A Python session with molsym imported.</span></button>
+        <span>A Python session with pymolsym imported.</span></button>
     </div>
   </section>
 
@@ -244,7 +243,7 @@ pip install .</pre>
 
   <section id="tab-console" hidden>
     <h2>Python console</h2>
-    <p class="lead">A Python session in which <code>from molsym import *</code> has been run. Statements such as the
+    <p class="lead">A Python session in which <code>from pymolsym import *</code> has been run. Statements such as the
       following can be entered line by line, or pasted:</p>
     <div id="console-example" style="margin-bottom:16px"></div>
     <div class="term" id="term" aria-label="Python console">
@@ -258,7 +257,7 @@ pip install .</pre>
   </section>
 
   <footer>
-    Computed with <a href="https://github.com/ohueter/molsym">molsym</a>, running on
+    Computed with <a href="https://github.com/ohueter/pymolsym">pymolsym</a>, running on
     <a href="https://pyodide.org">Pyodide</a>. Nothing is sent to a server.
   </footer>
 </main>
@@ -267,9 +266,9 @@ pip install .</pre>
 <script>
 "use strict";
 
-// The modules of the package. They are loaded from the folder molsym next to this page, where
+// The modules of the package. They are loaded from the folder pymolsym next to this page, where
 // the published site has them, or else from the repository, in which this page is in web/.
-const SOURCE_DIRS = ["molsym/", "../molsym/"];
+const SOURCE_DIRS = ["pymolsym/", "../pymolsym/"];
 const SOURCES = ["__init__.py", "character_table.py", "exact.py", "linear.py", "named_groups.py",
                  "pointgroup.py", "symmetry_operation.py"];
 
@@ -418,23 +417,23 @@ function compute(work) {
 async function start() {
   const pyodide = await loadPyodide();
   setStatus("Loading demonstrations…");
-  pyodide.FS.mkdirTree("/demo/molsym");
+  pyodide.FS.mkdirTree("/demo/pymolsym");
   const load = (url) => fetch(url, { cache: "no-cache" });  // the page and its Python files must match
   let sourceDir = null;
   for (const dir of SOURCE_DIRS) {
     if (sourceDir === null && (await load(dir + SOURCES[0])).ok) sourceDir = dir;
   }
   if (sourceDir === null) {
-    throw new Error("The molsym package could not be loaded. Serve the repository, not only the folder of this page.");
+    throw new Error("The pymolsym package could not be loaded. Serve the repository, not only the folder of this page.");
   }
-  const files = SOURCES.map((name) => [sourceDir + name, "/demo/molsym/" + name]).concat([["demo.py", "/demo/molsym_demo.py"]]);
+  const files = SOURCES.map((name) => [sourceDir + name, "/demo/pymolsym/" + name]).concat([["demo.py", "/demo/pymolsym_demo.py"]]);
   await Promise.all(files.map(async ([url, path]) => {
     const response = await load(url);
     if (!response.ok) throw new Error(`${url} could not be loaded (${response.status}).`);
     pyodide.FS.writeFile(path, await response.text());
   }));
   pyodide.runPython("import sys\nsys.path.insert(0, '/demo')");
-  api = pyodide.pyimport("molsym_demo");
+  api = pyodide.pyimport("pymolsym_demo");
 }
 
 // --- character tables -----------------------------------------------------------------
@@ -462,7 +461,7 @@ async function showTable(name) {
         <span>${table.linear ? "Irreps up to Γ shown" : `<b>${table.irreps.length}</b> classes and irreps`}</span>
         ${table.generators.length ? `<span>Generators <b>${escapeHtml(table.generators.join(", "))}</b></span>` : ""}</p>
       <div class="scroll"><table>
-        <thead><tr><th></th><th class="name">in molsym</th>${header}</tr></thead><tbody>${rows}</tbody></table></div>
+        <thead><tr><th></th><th class="name">in pymolsym</th>${header}</tr></thead><tbody>${rows}</tbody></table></div>
       <h3>Coordinates and rotations</h3>
       <ul class="functions">${functions}</ul>
       <h3>Direct products</h3>
