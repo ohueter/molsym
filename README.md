@@ -52,9 +52,13 @@ To open it from a clone, serve the repository and go to <http://localhost:8000/w
 python -m http.server
 ```
 
-The page loads the package from the `molsym` folder next to it, so the whole repository has
-to be served, not only `web`. With GitHub Pages serving the repository, the page is at
-`web/` of the site; the empty file `.nojekyll` makes Pages serve `molsym/__init__.py`.
+The page loads the package from the `molsym` folder of the repository, so the whole
+repository has to be served, not only `web`.
+
+The page is published with GitHub Pages by the workflow `.github/workflows/pages.yml`. On
+every push to `master` it puts the contents of `web` at the root of the site and a copy of
+the `molsym` package next to them, where the page looks for it first. For this, the source of
+Pages has to be set to "GitHub Actions" in the settings of the repository.
 
 ## Quick start
 
@@ -706,6 +710,7 @@ pytest --cov
 | `molsym/exact.py`              | Symmetry operations in exact arithmetic                                                                                    |
 | `molsym/symmetry_operation.py` | `SymmetryOperation`                                                                                                        |
 | `web/index.html`, `web/demo.py`| The home page and its Python side                                                                                           |
+| `.github/workflows/pages.yml`  | Publishes the home page with GitHub Pages                                                                                   |
 
 A new point group needs an entry in `_GENERATORS`; a new family with variable n also one in
 `_FAMILY_MIN_N` and `_FAMILY_ORDER`.
