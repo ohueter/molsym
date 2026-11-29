@@ -9,7 +9,7 @@ group is defined by its generators, and its classes, characters and Mulliken sym
 derived from them in exact arithmetic.
 
 **Contents:** [Features](#features) · [Installation](#installation) ·
-[Quick start](#quick-start) · [Examples](#examples) · [Conventions](#conventions) ·
+[Home page](#home-page) · [Quick start](#quick-start) · [Examples](#examples) · [Conventions](#conventions) ·
 [How it works](#how-it-works) · [Literature](#literature) · [Reference](#reference) ·
 [Limitations](#limitations) · [Outlook](#outlook) · [Development](#development) ·
 [License](#license)
@@ -37,6 +37,24 @@ From a clone of the repository:
 ```bash
 pip install .
 ```
+
+## Home page
+
+`web/index.html` is the home page of molsym. It introduces the package and has interactive demonstrations:
+character tables, tables of direct products and correlation tables for any point group, the
+examples of this README with their results, and a Python console with molsym loaded. For the demos,
+Python runs in the browser itself, with [Pyodide](https://pyodide.org); nothing is installed
+and nothing is sent to a server.
+
+To open it from a clone, serve the repository and go to <http://localhost:8000/web/>:
+
+```bash
+python -m http.server
+```
+
+The page loads the package from the `molsym` folder next to it, so the whole repository has
+to be served, not only `web`. With GitHub Pages serving the repository, the page is at
+`web/` of the site; the empty file `.nojekyll` makes Pages serve `molsym/__init__.py`.
 
 ## Quick start
 
@@ -687,6 +705,7 @@ pytest --cov
 | `molsym/linear.py`             | The linear point groups C∞v and D∞h                                                                                        |
 | `molsym/exact.py`              | Symmetry operations in exact arithmetic                                                                                    |
 | `molsym/symmetry_operation.py` | `SymmetryOperation`                                                                                                        |
+| `web/index.html`, `web/demo.py`| The home page and its Python side                                                                                           |
 
 A new point group needs an entry in `_GENERATORS`; a new family with variable n also one in
 `_FAMILY_MIN_N` and `_FAMILY_ORDER`.
@@ -699,7 +718,7 @@ benzene σ and π orbitals from 3×3 matrices of the symmetry operations and red
 `tests/test_families.py` the families for a range of n, `tests/test_lowering.py` subgroups
 and orientations, `tests/test_exact.py` the exact operations against their matrices, and
 `tests/test_linear.py` the lowering of the linear groups against characters computed from
-matrices.
+matrices. `tests/test_web_demo.py` checks the Python side of the home page.
 
 ## License
 
