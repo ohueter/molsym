@@ -15,7 +15,7 @@ Python console that run in the browser.
 [Quick start](#quick-start) · [Examples](#examples) · [Conventions](#conventions) ·
 [How it works](#how-it-works) · [Literature](#literature) · [Reference](#reference) ·
 [Limitations](#limitations) · [Outlook](#outlook) · [Development](#development) ·
-[License](#license)
+[Release](#release) · [License](#license)
 
 ## Features
 
@@ -688,16 +688,9 @@ pytest --cov
 | `pymolsym/linear.py`             | The linear point groups C∞v and D∞h                                                                                        |
 | `pymolsym/exact.py`              | Symmetry operations in exact arithmetic                                                                                    |
 | `pymolsym/symmetry_operation.py` | `SymmetryOperation`                                                                                                        |
-| `web/index.html`, `web/demo.py`  | The home page and its Python side                                                                                          |
-| `.github/workflows/pages.yml`    | Publishes the home page with GitHub Pages                                                                                  |
 
 A new point group needs an entry in `_GENERATORS`; a new family with variable n also one in
 `_FAMILY_MIN_N` and `_FAMILY_ORDER`.
-
-The home page, `web/index.html`, runs the package in the browser and loads it from the
-repository. To view it from a clone, serve the repository with `python -m http.server` and
-open <http://localhost:8000/web/>. The workflow `.github/workflows/pages.yml` publishes it
-with GitHub Pages on every push to `master`.
 
 The conventions are checked by `tests/test_character_tables.py`, which compares the derived
 tables with Katzer's [[2]](#literature), derives characters of x, y, z, rotations and the
@@ -708,6 +701,17 @@ benzene σ and π orbitals from 3×3 matrices of the symmetry operations and red
 and orientations, `tests/test_exact.py` the exact operations against their matrices, and
 `tests/test_linear.py` the lowering of the linear groups against characters computed from
 matrices. `tests/test_web_demo.py` checks the Python side of the home page.
+
+The home page, `web/index.html`, runs the package in the browser and loads it from the
+repository. To view it from a clone, serve the repository with `python -m http.server` and
+open <http://localhost:8000/web/>. The workflow `.github/workflows/pages.yml` publishes it
+with GitHub Pages on every push to `master`.
+
+## Release
+
+A release is made by setting the version in `pyproject.toml` and publishing a release on
+GitHub whose tag is that version with a `v` in front, eg. `v1.0`. The workflow
+`.github/workflows/publish.yml` then builds the package, runs the tests and uploads it to PyPI.
 
 ## License
 
