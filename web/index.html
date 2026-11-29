@@ -267,8 +267,9 @@ pip install .</pre>
 <script>
 "use strict";
 
-// The modules of the package, loaded from the repository next to this folder.
-const SOURCE_DIR = "../molsym/";
+// The modules of the package. They are loaded from the folder molsym next to this page, where
+// the published site has them, or else from the repository, in which this page is in web/.
+const SOURCE_DIRS = ["molsym/", "../molsym/"];
 const SOURCES = ["__init__.py", "character_table.py", "exact.py", "linear.py", "named_groups.py",
                  "pointgroup.py", "symmetry_operation.py"];
 
@@ -418,10 +419,18 @@ async function start() {
   const pyodide = await loadPyodide();
   setStatus("Loading demonstrations…");
   pyodide.FS.mkdirTree("/demo/molsym");
-  const files = SOURCES.map((name) => [SOURCE_DIR + name, "/demo/molsym/" + name]).concat([["demo.py", "/demo/molsym_demo.py"]]);
+  const load = (url) => fetch(url, { cache: "no-cache" });  // the page and its Python files must match
+  let sourceDir = null;
+  for (const dir of SOURCE_DIRS) {
+    if (sourceDir === null && (await load(dir + SOURCES[0])).ok) sourceDir = dir;
+  }
+  if (sourceDir === null) {
+    throw new Error("The molsym package could not be loaded. Serve the repository, not only the folder of this page.");
+  }
+  const files = SOURCES.map((name) => [sourceDir + name, "/demo/molsym/" + name]).concat([["demo.py", "/demo/molsym_demo.py"]]);
   await Promise.all(files.map(async ([url, path]) => {
-    const response = await fetch(url, { cache: "no-cache" });  // the page and its Python files must match
-    if (!response.ok) throw new Error(`${url} could not be loaded (${response.status}). Serve the repository, not only this folder.`);
+    const response = await load(url);
+    if (!response.ok) throw new Error(`${url} could not be loaded (${response.status}).`);
     pyodide.FS.writeFile(path, await response.text());
   }));
   pyodide.runPython("import sys\nsys.path.insert(0, '/demo')");
