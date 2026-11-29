@@ -27,7 +27,7 @@ classifiers = [
 test = ["pytest", "pytest-cov"]
 
 [project.urls]
-Homepage = "https://github.com/ohueter/molsym"
+Homepage = "https://ohueter.github.io/molsym/"
 Repository = "https://github.com/ohueter/molsym"
 Issues = "https://github.com/ohueter/molsym/issues"
 

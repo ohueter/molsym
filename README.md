@@ -8,6 +8,9 @@ molsym knows the character table of every point group it supports without storin
 group is defined by its generators, and its classes, characters and Mulliken symbols are
 derived from them in exact arithmetic.
 
+**Home page:** <https://ohueter.github.io/molsym/>, with character tables, examples and a
+Python console that run in the browser.
+
 **Contents:** [Features](#features) · [Installation](#installation) ·
 [Home page](#home-page) · [Quick start](#quick-start) · [Examples](#examples) · [Conventions](#conventions) ·
 [How it works](#how-it-works) · [Literature](#literature) · [Reference](#reference) ·
@@ -40,7 +43,8 @@ pip install .
 
 ## Home page
 
-`web/index.html` is the home page of molsym. It introduces the package and has interactive demonstrations:
+The home page of molsym is <https://ohueter.github.io/molsym/>, in the repository
+`web/index.html`. It introduces the package and has interactive demonstrations:
 character tables, tables of direct products and correlation tables for any point group, the
 examples of this README with their results, and a Python console with molsym loaded. For the demos,
 Python runs in the browser itself, with [Pyodide](https://pyodide.org); nothing is installed
